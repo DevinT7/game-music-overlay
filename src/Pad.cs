@@ -19,6 +19,7 @@ namespace GameMusicOverlay
 
         readonly Settings cfg;
         readonly PadGesture[] gestures = new PadGesture[Slots];
+        readonly PadSongs[] songs = new PadSongs[Slots];
         readonly bool[] connected = new bool[Slots], held = new bool[Slots], allowed = new bool[Slots];
 
         /// Raised on the controller thread.
@@ -27,7 +28,7 @@ namespace GameMusicOverlay
         public Pad(Settings cfg)
         {
             this.cfg = cfg;
-            for (var i = 0; i < Slots; i++) gestures[i] = new PadGesture();
+            for (var i = 0; i < Slots; i++) { gestures[i] = new PadGesture(); songs[i] = new PadSongs(); }
         }
 
         public void Start() => new Thread(Loop) { IsBackground = true, Name = "Controller" }.Start();
@@ -49,7 +50,7 @@ namespace GameMusicOverlay
                 {
                     if (cfg.Pad == PadUse.Off)
                     {
-                        foreach (var g in gestures) g.Reset();
+                        for (var i = 0; i < Slots; i++) { gestures[i].Reset(); songs[i].Reset(); }
                         Thread.Sleep(IdleMs);
                         continue;
                     }
@@ -63,7 +64,7 @@ namespace GameMusicOverlay
                         if (!connected[i] && !search) continue;
                         connected[i] = XInputGetState((uint)i, out var s) == 0;
                         if (connected[i]) { any = true; Read(i, s, now); }
-                        else { gestures[i].Reset(); held[i] = false; }
+                        else { gestures[i].Reset(); songs[i].Reset(); held[i] = false; }
                     }
                     Thread.Sleep(any ? PollMs : IdleMs);
                 }
@@ -71,12 +72,21 @@ namespace GameMusicOverlay
             catch (Exception e) { Log.Write("Controller", e); }
         }
 
+        static bool ForzaInFront() => Theme.FrontApp().StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase);
+
         void Read(int i, State s, long now)
         {
+            var song = songs[i].Feed(s.Buttons, s.RightTrigger, now);
+            if (song != null && ForzaInFront()) Pressed?.Invoke(song.Value);
+
             // The game in front is looked up once per hold, not on every read.
             var hold = (s.Buttons & PadGesture.Hold) == PadGesture.Hold;
             if (hold && !held[i])
-                allowed[i] = cfg.Pad == PadUse.AllGames || Theme.FrontApp().StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase);
+            {
+                var forza = ForzaInFront();
+                allowed[i] = forza || cfg.Pad == PadUse.AllGames;
+                gestures[i].SongsOnStick = !forza;
+            }
             held[i] = hold;
             if (!hold || !allowed[i]) { gestures[i].Reset(); return; }
             var act = gestures[i].Feed(s.Buttons, s.RightX / 32767.0, s.RightY / 32767.0, now);

@@ -650,7 +650,7 @@ namespace GameMusicOverlay
             p.Children.Add(Group(Row("Use shortcuts in", PadPicker())));
             p.Children.Add(new TextBlock
             {
-                Text = "Hold LB, then move the right stick: right or left changes the song, up or down changes the volume. Click it to play or pause, or keep it clicked for the big panel. The game sees these buttons too.",
+                Text = "Forza Horizon: D-pad right or left changes the song while you drive. Unbind Radio, Telemetry and Forza Link from them in the game's controller settings.\n\nHold LB and move the right stick up or down for the volume. Click it to play or pause, or keep it clicked for the big panel. In other games, LB and the stick to the right or left changes the song.",
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim,
             });
 
