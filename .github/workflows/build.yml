@@ -1,0 +1,73 @@
+name: Build and release
+
+# Every pull request is built and tested. When a merge to main raises <Version> in src/GameMusicOverlay.csproj,
+# that version is published as a release, and running copies of the app offer it as an update.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        id: build
+        shell: pwsh
+        run: |
+          dotnet build src -c Release -o build
+          if ($LASTEXITCODE) { exit 1 }
+          ./package/make-zip.ps1 -Build build -Zip GameMusicOverlay.zip
+          "version=$(dotnet msbuild src -getProperty:Version)" >> $env:GITHUB_OUTPUT
+      - name: Draw the windows
+        shell: pwsh
+        run: |
+          $out = New-Item -ItemType Directory pictures
+          Start-Process build/GameMusicOverlay.exe "--preview $out" -Wait
+          if (Test-Path pictures/error.txt) { Get-Content pictures/error.txt; exit 1 }
+          if (!(Test-Path pictures/settings.png)) { 'No pictures were made'; exit 1 }
+      - name: Test updating
+        shell: pwsh
+        run: ./tests/update.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: GameMusicOverlay
+          path: GameMusicOverlay.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: pictures
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: release
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: GameMusicOverlay
+      - name: Publish this version unless it is already out
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG is already released. Raise <Version> in src/GameMusicOverlay.csproj to release again."
+          else
+            gh release create "$TAG" GameMusicOverlay.zip --target "$GITHUB_SHA" --title "Game Music Overlay ${TAG#v}" --generate-notes
+          fi
