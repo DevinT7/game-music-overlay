@@ -24,6 +24,8 @@ namespace GameMusicOverlay
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
@@ -53,6 +55,16 @@ namespace GameMusicOverlay
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 1), ref mi);
             return mi.rcMonitor;
+        }
+
+        /// The part of the screen the window in front draws in, without its frame. The whole screen when the window is small.
+        public static RECT FrontPicture()
+        {
+            var m = ActiveMonitor();
+            var h = GetForegroundWindow();
+            var at = new POINT();
+            if (!GetClientRect(h, out var c) || !ClientToScreen(h, ref at) || c.Bottom < (m.Bottom - m.Top) / 2) return m;
+            return new RECT { Left = at.X, Top = at.Y, Right = at.X + c.Right, Bottom = at.Y + c.Bottom };
         }
 
         /// Games show the mouse pointer in menus and hide it during play. This asks Windows, not the game.

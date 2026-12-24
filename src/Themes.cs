@@ -22,10 +22,16 @@ namespace GameMusicOverlay
         public Brush Track = Look.Track;
         public int Segments = 1, Redline;
         public double PopBar, PanBar, BarRadius;
+        public const double PopPad = 12;
+        public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
         // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
         public bool Fixed, OnRight;
         public double Side, PopTop, PanTop;
-        public double PopMenuTop;            // for the popup in the game's menus; 0 = same place
+        // The popup's place in the game's menus, as shares of the height of the game's picture. No width = same place as in play.
+        public double PopMenuTop, PopMenuLeft, PopMenuWidth, PopMenuHeight;
+        // Its place on the lobby tabs other than Play, and there while the panel on the right is open:
+        // the top, and the distance from the right edge.
+        public double PopTabTop, PopTabRight, PopPanelTop, PopPanelRight;
 
         public static readonly Theme Standard = new Theme
         {
@@ -48,7 +54,10 @@ namespace GameMusicOverlay
 
         /// Dark purple like the level bar, with a yellow button like Play.
         /// In a match the popup fits between the top edge and the level bar. The lobby has its tabs there, so in
-        /// menus it goes between the news and the game mode. The panel leaves the menu on the right free.
+        /// menus it goes between the news and the game mode, as wide as they are
+        /// and low enough to stay off the "Next map" label on top of the game mode.
+        /// On the other tabs it goes next to the profile picture, the one strip that is free on all of them,
+        /// or left of the panel that opens there. The panel leaves the menu on the right free.
         public static readonly Theme Fortnite = new Theme
         {
             Name = "Fortnite", TitleFont = Fonts.Get("GMO Royale Title"), TextFont = Fonts.Get("GMO Royale Text"), OwnBold = true,
@@ -56,7 +65,7 @@ namespace GameMusicOverlay
             Radius = 14, ArtRadius = 10, ButtonRadius = 12, PlayWidth = 104, PlayHeight = 76, PlayRadius = 12, PanPad = 26,
             Card = Look.B("#FF171340"), Play = Look.B("#F3F52F"), PlayInk = Look.B("#15132E"), Volume = Look.B("#F3F52F"),
             Track = Look.B("#618264FF"), Segments = 10, PopBar = 9, PanBar = 14, BarRadius = 1,
-            Fixed = true, Side = 0.028, PopTop = 0.054, PopMenuTop = 0.365, PanTop = 0.089,
+            Fixed = true, Side = 0.028, PopTop = 0.054, PopMenuTop = 0.3205, PopMenuLeft = 0.075, PopMenuWidth = 0.334, PopMenuHeight = 0.0667, PopTabTop = 0.0312, PopTabRight = 0.138, PopPanelTop = 0.101, PopPanelRight = 0.631, PanTop = 0.089,
         };
 
         /// Goes only by the name of the app in front. The game itself is never opened or read.
@@ -67,9 +76,11 @@ namespace GameMusicOverlay
             if (cfg.Look == LookChoice.Standard) return Standard;
             var app = FrontApp();
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
-            if (app.StartsWith("FortniteClient", StringComparison.OrdinalIgnoreCase)) return Fortnite;
+            if (IsFortnite(app)) return Fortnite;
             return Standard;
         }
+
+        public static bool IsFortnite(string app) => app.StartsWith("FortniteClient", StringComparison.OrdinalIgnoreCase);
 
         public static string FrontApp()
         {

@@ -362,6 +362,8 @@ namespace GameMusicOverlay
         readonly ScaleTransform zoom = new ScaleTransform(1, 1);
         Border backdrop;
         Border accentLine;
+        FrameworkElement card;
+        double cardWidth;
         bool fading;
         const double Shadow = 22;
         double Sides => Theme.Slant == 0 ? Shadow : 48;   // a leaning card sticks out sideways
@@ -383,6 +385,11 @@ namespace GameMusicOverlay
         /// Draws the window's contents in the current look.
         protected abstract UIElement Draw();
         protected abstract double CardTop { get; }
+        /// Whether to use the look's place for menus.
+        protected virtual bool InMenu => false;
+        protected virtual LobbySpot Spot => LobbySpot.PlayTab;
+        /// The card is drawn at another size from now on.
+        protected virtual void Resized() { }
 
         /// Switches to the look for the game in front. Call before filling in the song.
         protected void UseCurrentTheme()
@@ -400,7 +407,7 @@ namespace GameMusicOverlay
             var round = new CornerRadius(t.Radius);
             var g = new Grid { Width = width, Margin = new Thickness(Sides, Shadow, Sides, Shadow), RenderTransform = slide, LayoutTransform = zoom };
             var back = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new SkewTransform(t.Slant, 0) };
-            backdrop = null; accentLine = null;
+            backdrop = null; accentLine = null; card = g; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
             if (t.Slant == 0)
                 back.Children.Add(new Border
@@ -492,13 +499,36 @@ namespace GameMusicOverlay
             var scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
             int high = m.Bottom - m.Top, wide = m.Right - m.Left;
             // Game looks grow with the screen, like the game's own display.
-            zoom.ScaleX = zoom.ScaleY = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / 810) : 1);
+            var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / 810) : 1);
+            // Menus belong to the game's own picture, which is smaller than the screen when the game isn't full screen.
+            var game = InMenu ? Native.FrontPicture() : m;
+            var tall = game.Bottom - game.Top;
+            var width = cardWidth;
+            if (InMenu)
+            {
+                size = Theme.PopMenuHeight * tall / scale.M22 / Theme.PopHeight;
+                width = Theme.PopMenuWidth * tall / scale.M11 / size;
+            }
+            if (Math.Abs(size - zoom.ScaleX) > 0.001 || Math.Abs(width - card.Width) > 0.1) 
+            {
+                zoom.ScaleX = zoom.ScaleY = size; card.Width = width;
+                Resized();
+                // The window takes its new size a moment later and goes back to its old place then.
+                Dispatcher.BeginInvoke(new Action(() => { if (Shown) Place(); }), DispatcherPriority.Loaded);
+            }
             UpdateLayout();
             int w = (int)(ActualWidth * scale.M11), h = (int)(ActualHeight * scale.M22), shadow = (int)(Shadow * scale.M22), sides = (int)(Sides * scale.M11);
             var side = Theme.Fixed ? (int)(Theme.Side * Math.Min(wide, high * 16 / 9)) : (int)(24 * scale.M11);
             var x = OnLeft ? m.Left + side - sides : m.Right - side - w + sides;
             int y;
-            if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
+            if (InMenu && Spot != LobbySpot.PlayTab)
+            {
+                var beside = Spot == LobbySpot.BesidePanel;
+                x = game.Right - (int)((beside ? Theme.PopPanelRight : Theme.PopTabRight) * tall) - w + sides;
+                y = game.Top + (int)((beside ? Theme.PopPanelTop : Theme.PopTabTop) * tall) - shadow;
+            }
+            else if (InMenu) { x = game.Left + (int)(Theme.PopMenuLeft * tall) - sides; y = game.Top + (int)(Theme.PopMenuTop * tall) - shadow; }
+            else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
             Native.PlaceOnTop(new WindowInteropHelper(this).Handle, x, y);
@@ -526,9 +556,9 @@ namespace GameMusicOverlay
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Every) };
         double differs;
         public bool Open { get; private set; } = Native.PointerShown();
-        public event Action Changed;
+        public event Action Changed, Checked;
 
-        public MenuWatch() { timer.Tick += (s, e) => Look(Native.PointerShown()); timer.Start(); }
+        public MenuWatch() { timer.Tick += (s, e) => { Look(Native.PointerShown()); Checked?.Invoke(); }; timer.Start(); }
 
         public void Look(bool pointer)
         {
@@ -554,7 +584,8 @@ namespace GameMusicOverlay
         public Toast(Settings cfg) : base(cfg, true)
         {
             // A match can start or end while it's up.
-            menu.Changed += () => { if (Up && Theme.PopMenuTop > 0) Place(); };
+            menu.Changed += () => { spot = LobbySpot.PlayTab; if (Up && Theme.PopMenuWidth > 0) Place(); };
+            menu.Checked += () => { if (Up && FindSpot()) Place(); };
             tick.Tick += (s, e) =>
             {
                 if (!Up || ShowingVolume) return;
@@ -574,7 +605,21 @@ namespace GameMusicOverlay
 
         void Progress() { if (media.Length.Ticks > 0) bar.Set((double)media.Position.Ticks / media.Length.Ticks); }
 
-        protected override double CardTop => Theme.PopMenuTop > 0 && menu.Open ? Theme.PopMenuTop : Theme.PopTop;
+        protected override double CardTop => Theme.PopTop;
+        protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
+        LobbySpot spot;
+        protected override LobbySpot Spot => spot;
+
+        /// Looks what is open in the lobby. True when that has changed. When unclear it stays as it was.
+        bool FindSpot()
+        {
+            if (!InMenu || !Theme.IsFortnite(Theme.FrontApp())) return false;
+            var now = Lobby.Find(Native.FrontPicture()) ?? spot;
+            if (now == spot) return false;
+            spot = now;
+            return true;
+        }
+        protected override void Resized() { title.Restart(); sub.Restart(); }
 
         protected override UIElement Draw()
         {
@@ -586,7 +631,7 @@ namespace GameMusicOverlay
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
             row.Children.Add(art); row.Children.Add(text);
-            return Card(row, t.PopWidth, t.Slant != 0 ? new Thickness(20, 10, 18, 14) : new Thickness(12));
+            return Card(row, t.PopWidth, t.Slant != 0 ? new Thickness(20, 10, 18, 14) : new Thickness(Theme.PopPad));
         }
 
         public void Update(Media m)
@@ -609,6 +654,7 @@ namespace GameMusicOverlay
             AfterPanel = afterPanel; ShowingVolume = false;
             Update(m);
             title.Restart(); sub.Restart();
+            FindSpot();
             Pop(Cfg.Seconds);
             // A long name gets the time it needs to be read.
             Keep(Math.Max(Cfg.Seconds, Math.Max(title.ReadingTime, sub.ReadingTime)));
@@ -623,6 +669,7 @@ namespace GameMusicOverlay
             bar.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
             bar.Fill = Theme.Volume ?? m.Colors.Accent;
             bar.Set(level ?? 0);
+            FindSpot();
             Pop(1.5);
         }
     }
