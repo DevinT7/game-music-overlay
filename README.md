@@ -28,7 +28,7 @@ You can change all of them in Settings. The volume shortcuts change only the mus
 
 ## Features
 
-- **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it.
+- **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit slide past, and the popup waits until you can read them.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
 - **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Everything else gets a standard one colored from the album art. You can also pick one look in Settings.
 
