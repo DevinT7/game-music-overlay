@@ -28,6 +28,11 @@ namespace GameMusicOverlay
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
         public static void DarkTitleBar(IntPtr h)
@@ -38,6 +43,19 @@ namespace GameMusicOverlay
 
         public static void AddExStyle(IntPtr h, int style) =>
             SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | style);
+
+        public static void RemoveExStyle(IntPtr h, int style) =>
+            SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) & ~style);
+
+        public static POINT Cursor() { GetCursorPos(out var p); return p; }
+        public static RECT WindowRect(IntPtr h) { GetWindowRect(h, out var r); return r; }
+
+        /// True when the window in front fills its whole screen, as games do.
+        public static bool FrontFillsScreen()
+        {
+            RECT w = WindowRect(GetForegroundWindow()), m = ActiveMonitor();
+            return w.Left <= m.Left && w.Top <= m.Top && w.Right >= m.Right && w.Bottom >= m.Bottom;
+        }
 
         /// Screen area of whichever monitor holds the window in front (the game).
         public static RECT ActiveMonitor()

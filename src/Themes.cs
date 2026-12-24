@@ -69,6 +69,16 @@ namespace GameMusicOverlay
             return Standard;
         }
 
+        /// Name that positions are remembered under: the game in front, or "Desktop" for everything else.
+        public static string FrontGame()
+        {
+            var app = FrontApp();
+            if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase) || app.StartsWith("FortniteClient", StringComparison.OrdinalIgnoreCase)) return app;
+            // Explorer owns the desktop, which also fills the screen.
+            var game = app != "" && !app.Equals("explorer", StringComparison.OrdinalIgnoreCase) && Native.FrontFillsScreen();
+            return game ? app : Settings.Desktop;
+        }
+
         public static string FrontApp()
         {
             try { using (var p = Process.GetProcessById(Native.FrontProcessId())) return p.ProcessName; }

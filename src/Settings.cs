@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Input;
 using Microsoft.Win32;
+using System.Globalization;
+using System.Windows;
 
 namespace GameMusicOverlay
 {
@@ -75,6 +77,10 @@ namespace GameMusicOverlay
             [Act.VolumeUp] = new Combo(Native.MOD_ALT, 0xDE),
             [Act.Panel] = new Combo(Native.MOD_ALT, 0xBF),
         };
+        public const string Desktop = "Desktop";
+        /// Where windows were dragged to, by "Popup.<game>" or "Panel.<game>". 0 to 1 across and down the free space,
+        /// so 1 is always the far edge whatever the size of the window or screen.
+        public Dictionary<string, Point> Spots = new Dictionary<string, Point>();
         public Corner Corner = Corner.TopLeft;
         public int Seconds = 3, Size = 100;
         public LookChoice Look = LookChoice.Automatic;
@@ -97,6 +103,11 @@ namespace GameMusicOverlay
                     else if (k == "Seconds" && int.TryParse(v, out var n)) s.Seconds = Math.Max(1, Math.Min(10, n));
                     else if (k == "PopupOnChange") s.PopupOnChange = v == "True";
                     else if (k == "Pinned") s.Pinned = v == "True";
+                    else if (k.StartsWith("Spot."))
+                    {
+                        var p = v.Split(',');
+                        if (p.Length == 2 && Share(p[0], out var x) && Share(p[1], out var y)) s.Spots[k.Substring(5)] = new Point(x, y);
+                    }
                     else if (k.StartsWith("Key.") && Enum.TryParse(k.Substring(4), out Act a))
                     {
                         var p = v.Split(',');
@@ -109,6 +120,9 @@ namespace GameMusicOverlay
             return s;
         }
 
+        static bool Share(string s, out double v) =>
+            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= 0 && v <= 1;
+
         public void Save()
         {
             try
@@ -116,6 +130,7 @@ namespace GameMusicOverlay
                 Directory.CreateDirectory(Folder);
                 var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pinned=" + Pinned };
                 lines.AddRange(Keys.Select(k => $"Key.{k.Key}={k.Value.Mods},{k.Value.Vk}"));
+                lines.AddRange(Spots.Select(p => FormattableString.Invariant($"Spot.{p.Key}={p.Value.X:0.####},{p.Value.Y:0.####}")));
                 File.WriteAllLines(FilePath, lines);
             }
             catch (Exception e) { Log.Write("Could not save settings", e); }
