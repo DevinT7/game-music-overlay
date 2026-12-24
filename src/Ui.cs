@@ -362,6 +362,8 @@ namespace GameMusicOverlay
         readonly ScaleTransform zoom = new ScaleTransform(1, 1);
         Border backdrop;
         Border accentLine;
+        FrameworkElement card;
+        double cardWidth;
         bool fading;
         const double Shadow = 22;
         double Sides => Theme.Slant == 0 ? Shadow : 48;   // a leaning card sticks out sideways
@@ -404,7 +406,7 @@ namespace GameMusicOverlay
             var round = new CornerRadius(t.Radius);
             var g = new Grid { Width = width, Margin = new Thickness(Sides, Shadow, Sides, Shadow), RenderTransform = slide, LayoutTransform = zoom };
             var back = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new SkewTransform(t.Slant, 0) };
-            backdrop = null; accentLine = null;
+            backdrop = null; accentLine = null; card = g; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
             if (t.Slant == 0)
                 back.Children.Add(new Border
@@ -500,10 +502,15 @@ namespace GameMusicOverlay
             // Menus belong to the game's own picture, which is smaller than the screen when the game isn't full screen.
             var game = InMenu ? Native.FrontPicture() : m;
             var tall = game.Bottom - game.Top;
-            if (InMenu) size = Theme.PopMenuWidth * tall / scale.M11 / Theme.PopWidth;
-            if (Math.Abs(size - zoom.ScaleX) > 0.001) 
+            var width = cardWidth;
+            if (InMenu)
             {
-                zoom.ScaleX = zoom.ScaleY = size;
+                size = Theme.PopMenuHeight * tall / scale.M22 / Theme.PopHeight;
+                width = Theme.PopMenuWidth * tall / scale.M11 / size;
+            }
+            if (Math.Abs(size - zoom.ScaleX) > 0.001 || Math.Abs(width - card.Width) > 0.1) 
+            {
+                zoom.ScaleX = zoom.ScaleY = size; card.Width = width;
                 Resized();
                 // The window takes its new size a moment later and goes back to its old place then.
                 Dispatcher.BeginInvoke(new Action(() => { if (Shown) Place(); }), DispatcherPriority.Loaded);
@@ -604,7 +611,7 @@ namespace GameMusicOverlay
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
             row.Children.Add(art); row.Children.Add(text);
-            return Card(row, t.PopWidth, t.Slant != 0 ? new Thickness(20, 10, 18, 14) : new Thickness(12));
+            return Card(row, t.PopWidth, t.Slant != 0 ? new Thickness(20, 10, 18, 14) : new Thickness(Theme.PopPad));
         }
 
         public void Update(Media m)
