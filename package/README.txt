@@ -22,6 +22,12 @@ IF YOU DON'T SEE IT OVER A GAME
 Set the game's display mode to Windowed Fullscreen (or Borderless).
 True exclusive fullscreen hides every normal window. The shortcuts still work.
 
+MOVING THINGS
+Drag the mouse panel by any empty part. To move the small popup, click the
+arrows at the bottom right of the panel, drag the popup, then click it when
+you're done. Each full-screen game remembers its own spots. "Put back" in
+Settings undoes it.
+
 LOOKS
 It changes to match the game in front: Forza Horizon and Fortnite have their
 own look, everything else gets the standard one. It only checks which app is in
