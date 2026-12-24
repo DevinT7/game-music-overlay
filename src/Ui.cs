@@ -646,6 +646,14 @@ namespace GameMusicOverlay
             p.Children.Add(Group(rows));
             p.Children.Add(hint);
 
+            p.Children.Add(Head("Controller"));
+            p.Children.Add(Group(Row("Use shortcuts in", PadPicker())));
+            p.Children.Add(new TextBlock
+            {
+                Text = "Forza Horizon: D-pad right or left changes the song while you drive. Unbind Radio, Telemetry and Forza Link from them in the game's controller settings.\n\nHold LB and move the right stick up or down for the volume. Click it to play or pause, or keep it clicked for the big panel. In other games, LB and the stick to the right or left changes the song.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim,
+            });
+
             p.Children.Add(Head("Song popup"));
             p.Children.Add(Group(
                 Row("Look", LookPicker(previewLook)),
@@ -766,6 +774,20 @@ namespace GameMusicOverlay
             {
                 var b = new Button { Content = c.ToString(), Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(all.Count == 0 ? 0 : 6, 0, 0, 0), Tag = cfg.Look == c ? "on" : null };
                 b.Click += (s, e) => { foreach (var x in all) x.Tag = x == b ? "on" : null; cfg.Look = c; cfg.Save(); preview(); };
+                all.Add(b); p.Children.Add(b);
+            }
+            return p;
+        }
+
+        FrameworkElement PadPicker()
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            var all = new List<Button>();
+            foreach (var c in new[] { PadUse.Off, PadUse.Forza, PadUse.AllGames })
+            {
+                var name = c == PadUse.Off ? "Nothing" : c == PadUse.Forza ? "Forza Horizon" : "All games";
+                var b = new Button { Content = name, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(all.Count == 0 ? 0 : 6, 0, 0, 0), Tag = cfg.Pad == c ? "on" : null };
+                b.Click += (s, e) => { foreach (var x in all) x.Tag = x == b ? "on" : null; cfg.Pad = c; cfg.Save(); };
                 all.Add(b); p.Children.Add(b);
             }
             return p;
