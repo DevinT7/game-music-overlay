@@ -383,6 +383,10 @@ namespace GameMusicOverlay
         /// Draws the window's contents in the current look.
         protected abstract UIElement Draw();
         protected abstract double CardTop { get; }
+        /// Whether to use the look's place for menus.
+        protected virtual bool InMenu => false;
+        /// The card is drawn at another size from now on.
+        protected virtual void Resized() { }
 
         /// Switches to the look for the game in front. Call before filling in the song.
         protected void UseCurrentTheme()
@@ -492,13 +496,25 @@ namespace GameMusicOverlay
             var scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
             int high = m.Bottom - m.Top, wide = m.Right - m.Left;
             // Game looks grow with the screen, like the game's own display.
-            zoom.ScaleX = zoom.ScaleY = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / 810) : 1);
+            var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / 810) : 1);
+            // Menus belong to the game's own picture, which is smaller than the screen when the game isn't full screen.
+            var game = InMenu ? Native.FrontPicture() : m;
+            var tall = game.Bottom - game.Top;
+            if (InMenu) size = Theme.PopMenuWidth * tall / scale.M11 / Theme.PopWidth;
+            if (Math.Abs(size - zoom.ScaleX) > 0.001) 
+            {
+                zoom.ScaleX = zoom.ScaleY = size;
+                Resized();
+                // The window takes its new size a moment later and goes back to its old place then.
+                Dispatcher.BeginInvoke(new Action(() => { if (Shown) Place(); }), DispatcherPriority.Loaded);
+            }
             UpdateLayout();
             int w = (int)(ActualWidth * scale.M11), h = (int)(ActualHeight * scale.M22), shadow = (int)(Shadow * scale.M22), sides = (int)(Sides * scale.M11);
             var side = Theme.Fixed ? (int)(Theme.Side * Math.Min(wide, high * 16 / 9)) : (int)(24 * scale.M11);
             var x = OnLeft ? m.Left + side - sides : m.Right - side - w + sides;
             int y;
-            if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
+            if (InMenu) { x = game.Left + (int)(Theme.PopMenuLeft * tall) - sides; y = game.Top + (int)(Theme.PopMenuTop * tall) - shadow; }
+            else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
             Native.PlaceOnTop(new WindowInteropHelper(this).Handle, x, y);
@@ -554,7 +570,7 @@ namespace GameMusicOverlay
         public Toast(Settings cfg) : base(cfg, true)
         {
             // A match can start or end while it's up.
-            menu.Changed += () => { if (Up && Theme.PopMenuTop > 0) Place(); };
+            menu.Changed += () => { if (Up && Theme.PopMenuWidth > 0) Place(); };
             tick.Tick += (s, e) =>
             {
                 if (!Up || ShowingVolume) return;
@@ -574,7 +590,9 @@ namespace GameMusicOverlay
 
         void Progress() { if (media.Length.Ticks > 0) bar.Set((double)media.Position.Ticks / media.Length.Ticks); }
 
-        protected override double CardTop => Theme.PopMenuTop > 0 && menu.Open ? Theme.PopMenuTop : Theme.PopTop;
+        protected override double CardTop => Theme.PopTop;
+        protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
+        protected override void Resized() { title.Restart(); sub.Restart(); }
 
         protected override UIElement Draw()
         {
