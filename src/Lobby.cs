@@ -7,16 +7,13 @@ namespace GameMusicOverlay
     /// Where the popup has room in the Fortnite lobby.
     enum LobbySpot { PlayTab, OtherTab, BesidePanel }
 
-    /// Tells what is open in the Fortnite lobby by looking at a few small patches of the screen, the way a screenshot does.
-    /// The pictures aren't kept, and the game isn't touched.
+    /// Tells what is open in the Fortnite lobby by looking at a small patch of the screen, the way a screenshot does.
+    /// The picture isn't kept, and the game isn't touched.
     static class Lobby
     {
         // In pixels of the 2560 x 1379 lobby this was measured on. It grows with the height of the game's picture.
         const double Size = 1379;
         static readonly Rectangle Button = new Rectangle(262, 62, 123, 54), Word = new Rectangle(23, 16, 77, 22);
-        // Plain parts of the panel behind the profile picture, as distances from the right edge, and their colours.
-        static readonly Point[] Panel = { new Point(85, 200), new Point(848, 130), new Point(848, 200) };
-        static readonly Color[] PanelColors = { Color.FromArgb(60, 63, 99), Color.FromArgb(77, 80, 116), Color.FromArgb(75, 78, 115) };
 
         /// Null when it isn't clear, for example between two tabs.
         public static LobbySpot? Find(Native.RECT game)
@@ -29,7 +26,6 @@ namespace GameMusicOverlay
                 using (var b = Grab(game.Left + Button.X * scale, game.Top + Button.Y * scale, Button.Width * scale, Button.Height * scale))
                     play = OnPlayTab(b, new Rectangle((int)(Word.X * scale), (int)(Word.Y * scale), (int)(Word.Width * scale), (int)(Word.Height * scale)), out panel);
                 if (play == true) return LobbySpot.PlayTab;
-                if (!panel) panel = PanelOpen(game, scale);
                 if (panel) return LobbySpot.BesidePanel;
                 return play == false ? LobbySpot.OtherTab : (LobbySpot?)null;
             }
@@ -49,10 +45,11 @@ namespace GameMusicOverlay
         public static bool? OnPlayTab(Bitmap button, Rectangle word, out bool dimmed)
         {
             var all = new Rectangle(Point.Empty, button.Size);
-            bool Dark(Color c) => c.R < 80 && c.G < 80 && c.B < 100;
+            // Not only the final dark: the word fades in when the tab opens.
+            bool Dark(Color c) => c.R < 200 && c.G < 200 && c.B < 200;
             bool White(Color c) => c.R > 241 && c.G > 241 && c.B > 241;
             bool DimButton(Color c) => Near(c, Color.FromArgb(211, 211, 235), 10);
-            bool DimText(Color c) => Near(c, Color.FromArgb(235, 247, 255), 6);
+            bool DimText(Color c) => Near(c, Color.FromArgb(235, 247, 255), 9);
             dimmed = false;
             if (Share(button, word, Dark) > 0.3)
             {
@@ -62,14 +59,6 @@ namespace GameMusicOverlay
             if (Share(button, all, White) < 0.3 && Share(button, word, White) > 0.25) return false;
             if (Share(button, all, DimText) < 0.3 && Share(button, word, DimText) > 0.25) { dimmed = true; return false; }
             return null;
-        }
-
-        static bool PanelOpen(Native.RECT game, double scale)
-        {
-            for (var i = 0; i < Panel.Length; i++)
-                using (var b = Grab(game.Right - Panel[i].X * scale, game.Top + Panel[i].Y * scale, 4, 4))
-                    if (!Near(b.GetPixel(1, 1), PanelColors[i], 10)) return false;
-            return true;
         }
 
         static bool Near(Color a, Color b, int by) => Math.Abs(a.R - b.R) <= by && Math.Abs(a.G - b.G) <= by && Math.Abs(a.B - b.B) <= by;

@@ -62,7 +62,7 @@ Set the game's display mode to Windowed Fullscreen (or Borderless). True exclusi
 
 ## Does it touch the game?
 
-No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front, to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a few small patches of the screen, like a screenshot, to see which tab is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
+No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front, to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a small patch of the screen, like a screenshot, to see which tab is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
 
 ## Build it yourself
 
