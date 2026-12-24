@@ -161,6 +161,49 @@ namespace GameMusicOverlay
         }
     }
 
+    /// Four small bars that dance while music plays, and rest as dots while it's paused.
+    class Waves : StackPanel
+    {
+        const double Tall = 20, Low = 0.2;
+        static readonly double[] Highest = { 0.6, 1, 0.75, 0.5 }, Seconds = { 0.42, 0.35, 0.5, 0.38 };
+        bool playing;
+
+        public Waves()
+        {
+            Orientation = Orientation.Horizontal; Height = Tall; VerticalAlignment = VerticalAlignment.Center;
+            foreach (var _ in Highest)
+                Children.Add(new Border
+                {
+                    Width = 3, Height = Tall * Low, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(1.25, 0, 1.25, 0), VerticalAlignment = VerticalAlignment.Center,
+                });
+            // Never left running while hidden.
+            IsVisibleChanged += (s, e) => Dance();
+        }
+
+        public void Set(Brush color, bool on)
+        {
+            foreach (Border b in Children) b.Background = color;
+            if (on == playing) return;
+            playing = on;
+            Dance();
+        }
+
+        void Dance()
+        {
+            for (var i = 0; i < Children.Count; i++)
+            {
+                DoubleAnimation a = null;
+                if (playing && IsVisible)
+                {
+                    a = new DoubleAnimation(Tall * Low, Tall * Highest[i], TimeSpan.FromSeconds(Seconds[i]))
+                        { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+                    Timeline.SetDesiredFrameRate(a, 30);
+                }
+                ((Border)Children[i]).BeginAnimation(HeightProperty, a);
+            }
+        }
+    }
+
     /// Bar showing a 0 to 1 value, in one piece or in segments. Give it Picked and it can be dragged.
     class Bar : FrameworkElement
     {
@@ -362,7 +405,7 @@ namespace GameMusicOverlay
         readonly ScaleTransform zoom = new ScaleTransform(1, 1);
         Border backdrop;
         Border accentLine;
-        FrameworkElement card;
+        FrameworkElement card, behind, front;
         double cardWidth;
         bool fading;
         const double Shadow = 22;
@@ -407,7 +450,7 @@ namespace GameMusicOverlay
             var round = new CornerRadius(t.Radius);
             var g = new Grid { Width = width, Margin = new Thickness(Sides, Shadow, Sides, Shadow), RenderTransform = slide, LayoutTransform = zoom };
             var back = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new SkewTransform(t.Slant, 0) };
-            backdrop = null; accentLine = null; card = g; cardWidth = width;
+            backdrop = null; accentLine = null; card = g; behind = back; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
             if (t.Slant == 0)
                 back.Children.Add(new Border
@@ -428,8 +471,10 @@ namespace GameMusicOverlay
                 accentLine = new Border { Height = 4, VerticalAlignment = VerticalAlignment.Bottom };
                 back.Children.Add(accentLine);
             }
+            // Black on a dark window needs an edge to be seen.
+            if (t.TopCenter) back.Children.Add(new Border { CornerRadius = round, BorderBrush = Look.Line, BorderThickness = new Thickness(1) });
             g.Children.Add(back);
-            g.Children.Add(new Border { Padding = padding, Child = content });
+            g.Children.Add(front = new Border { Padding = padding, Child = content });
             return g;
         }
 
@@ -476,7 +521,8 @@ namespace GameMusicOverlay
         {
             if (!IsVisible) Show();
             Place();
-            if (!Shown || fading)
+            if ((!Shown || fading) && Theme.TopCenter) Grow();
+            else if (!Shown || fading)
             {
                 BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)));
                 slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(OnLeft ? -16 : 16, 0, TimeSpan.FromMilliseconds(260))
@@ -484,6 +530,54 @@ namespace GameMusicOverlay
             }
             Shown = true; fading = false;
             Keep(seconds);
+        }
+
+        const double PillWidth = 110, PillHeight = 30;
+
+        static DoubleAnimation Move(double to, int ms, IEasingFunction ease = null, int wait = 0) =>
+            new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(wait) };
+
+        /// A small pill drops in at the top of the screen and springs open to the whole card.
+        void Grow()
+        {
+            var spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 };
+            var back = behind;
+            BeginAnimation(OpacityProperty, Move(1, 100));
+            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-12, 0, TimeSpan.FromMilliseconds(300)) { EasingFunction = spring });
+            back.VerticalAlignment = VerticalAlignment.Top;
+            var wide = Move(card.Width, 420, spring);
+            wide.From = PillWidth;
+            var tall = Move(card.ActualHeight, 420, spring);
+            tall.From = PillHeight;
+            // From then on it follows the card's size by itself.
+            tall.Completed += (s, e) => { if (!fading) Release(back); };
+            back.BeginAnimation(WidthProperty, wide);
+            back.BeginAnimation(HeightProperty, tall);
+            var show = Move(1, 200, null, 140);
+            show.From = 0;
+            front.Opacity = 0;
+            front.BeginAnimation(OpacityProperty, show);
+        }
+
+        static void Release(FrameworkElement back)
+        {
+            back.BeginAnimation(WidthProperty, null); back.BeginAnimation(HeightProperty, null);
+            back.VerticalAlignment = VerticalAlignment.Stretch;
+        }
+
+        /// Back into the small pill.
+        void Shrink()
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            double w = behind.ActualWidth, h = behind.ActualHeight;
+            behind.VerticalAlignment = VerticalAlignment.Top;
+            var wide = Move(PillWidth, 260, ease);
+            wide.From = w;
+            var tall = Move(PillHeight, 260, ease);
+            tall.From = h;
+            behind.BeginAnimation(WidthProperty, wide);
+            behind.BeginAnimation(HeightProperty, tall);
+            front.BeginAnimation(OpacityProperty, Move(0, 110));
         }
 
         protected void Keep(double seconds)
@@ -528,6 +622,7 @@ namespace GameMusicOverlay
                 y = game.Top + (int)((beside ? Theme.PopPanelTop : Theme.PopTabTop) * tall) - shadow;
             }
             else if (InMenu) { x = game.Left + (int)(Theme.PopMenuLeft * tall) - sides; y = game.Top + (int)(Theme.PopMenuTop * tall) - shadow; }
+            else if (Theme.TopCenter) { x = m.Left + (wide - w) / 2; y = m.Top + (int)(10 * scale.M22) - shadow; }
             else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
@@ -541,7 +636,9 @@ namespace GameMusicOverlay
             hideTimer.Stop();
             if (!Shown || fading) return;
             fading = true;
-            var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(260));
+            var island = Theme.TopCenter;
+            if (island) Shrink();
+            var a = island ? Move(0, 120, null, 200) : new DoubleAnimation(0, TimeSpan.FromMilliseconds(260));
             // Fully hidden afterwards, so it costs the game nothing between popups.
             a.Completed += (s, e) => { if (!fading) return; fading = false; Shown = false; Hide(); };
             BeginAnimation(OpacityProperty, a);
@@ -575,6 +672,7 @@ namespace GameMusicOverlay
         ArtView art;
         Marquee title, sub;
         Bar bar;
+        Waves waves;
         Media media;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         public bool ShowingVolume { get; private set; }
@@ -630,7 +728,15 @@ namespace GameMusicOverlay
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
-            row.Children.Add(art); row.Children.Add(text);
+            row.Children.Add(art);
+            waves = null;
+            if (t.TopCenter)
+            {
+                waves = new Waves { Margin = new Thickness(10, 0, 8, 0) };
+                DockPanel.SetDock(waves, Dock.Right);
+                row.Children.Add(waves);
+            }
+            row.Children.Add(text);
             return Card(row, t.PopWidth, t.Slant != 0 ? new Thickness(20, 10, 18, 14) : new Thickness(Theme.PopPad));
         }
 
@@ -644,6 +750,7 @@ namespace GameMusicOverlay
             // How far into the song you are.
             bar.Visibility = m.HasTrack && m.Length.Ticks > 0 ? Visibility.Visible : Visibility.Collapsed;
             bar.Fill = m.Colors.Accent;
+            waves?.Set(m.Colors.Accent, m.Playing);
             Progress();
         }
 
@@ -1027,7 +1134,7 @@ namespace GameMusicOverlay
                     VerticalAlignment = c == Corner.TopLeft || c == Corner.TopRight ? VerticalAlignment.Top : VerticalAlignment.Bottom,
                 };
                 System.Windows.Automation.AutomationProperties.SetName(r, name);
-                r.Click += (s, e) => { cfg.Corner = c; cfg.Save(); preview(); };
+                r.Click += (s, e) => { cfg.Corner = c; cfg.Save(); Theme.CornerUntil = DateTime.UtcNow.AddSeconds(cfg.Seconds); preview(); };
                 g.Children.Add(r);
             }
             return g;

@@ -18,13 +18,15 @@ namespace GameMusicOverlay
         public double Slant;                 // degrees the card leans
         public Brush Card;
         public bool TintFromArt, AccentLine;
+        public bool TopCenter;               // grows out of a small pill there instead of sliding in from the side
         public Brush Play = Look.Text, PlayInk = Look.Dark, Volume = Look.Text;   // null = the song's colour
         public Brush Track = Look.Track;
         public int Segments = 1, Redline;
         public double PopBar, PanBar, BarRadius;
         public const double PopPad = 12;
         public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
-        // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
+        // Where it sits, as a share of the screen. Standard uses the corner from Settings instead,
+        // and Island the top center.
         public bool Fixed, OnRight;
         public double Side, PopTop, PanTop;
         // The popup's place in the game's menus, as shares of the height of the game's picture. No width = same place as in play.
@@ -38,6 +40,14 @@ namespace GameMusicOverlay
             Name = "Standard", PopWidth = 320, PopArt = 56, PopTitle = 15, PopText = 13, PanWidth = 390, PanArt = 96, PanTitle = 19, PanText = 14,
             Radius = 16, ArtRadius = 10, ButtonRadius = 22, PlayWidth = 54, PlayHeight = 54, PlayRadius = 27, PanPad = 18,
             Card = Look.Card, TintFromArt = true, PopBar = 3, PanBar = 5, BarRadius = 2.5,
+        };
+
+        /// For everything outside a game: a black pill at the top center that grows out of the edge of the screen.
+        public static readonly Theme Island = new Theme
+        {
+            Name = "Island", TopCenter = true, PopWidth = 336, PopArt = 46, PopTitle = 14, PopText = 12.5, PanWidth = 400, PanArt = 92, PanTitle = 18, PanText = 14,
+            Radius = 35, ArtRadius = 12, ButtonRadius = 22, PlayWidth = 54, PlayHeight = 54, PlayRadius = 27, PanPad = 26,
+            Card = Look.B("#FF000000"), PopBar = 3, PanBar = 5, BarRadius = 2.5,
         };
 
         /// Slanted and see-through like the lap times, with a rev counter for a progress bar.
@@ -77,8 +87,11 @@ namespace GameMusicOverlay
             var app = FrontApp();
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
-            return Standard;
+            return Native.FullScreen() || DateTime.UtcNow < CornerUntil ? Standard : Island;
         }
+
+        /// Shows the popup in its corner until then, to see the choice in Settings.
+        public static DateTime CornerUntil;
 
         public static bool IsFortnite(string app) => app.StartsWith("FortniteClient", StringComparison.OrdinalIgnoreCase);
 
