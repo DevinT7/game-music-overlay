@@ -51,6 +51,10 @@ namespace GameMusicOverlay
         readonly Settings cfg = Settings.Load();
         readonly Media media = new Media();
         Hotkeys keys; Toast toast; Panel panel; SettingsWindow settings; Forms.NotifyIcon tray;
+        readonly Updater updater = new Updater();
+        static Mutex running;
+        Action balloonClick;
+        Version announced;
         int skips;
 
         [STAThread]
@@ -58,38 +62,112 @@ namespace GameMusicOverlay
         {
             if (args.Length == 2 && args[0] == "--preview") { new App().Preview(args[1]); return; }
             if (args.Length == 2 && args[0] == "--check") { new App().RunCheck(args[1]); return; }
-            using (var mutex = new Mutex(true, "GameMusicOverlay.Running", out var first))
+            var first = ClaimRunning();
+            using (running)
             using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "GameMusicOverlay.Show"))
             {
                 // Opening the app a second time just shows the panel of the one already running.
                 if (!first) { show.Set(); return; }
                 var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.DispatcherUnhandledException += (s, e) => { Log.Write("Unexpected", e.Exception); e.Handled = true; };
-                app.Startup += async (s, e) => await app.Begin(args.Contains("--quiet"));
+                app.Startup += async (s, e) => await app.Begin(args);
                 ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(app.OpenPanel)), null, -1, false);
                 app.Run();
             }
         }
 
-        async Task Begin(bool quiet)
+        /// False when the app is already running.
+        static bool ClaimRunning()
         {
+            running = new Mutex(true, "GameMusicOverlay.Running", out var first);
+            return first;
+        }
+
+        async Task Begin(string[] args)
+        {
+            var quiet = args.Contains("--quiet");
             Build();
             keys.Apply(cfg);
             var pad = new Pad(cfg);
             pad.Pressed += a => Dispatcher.BeginInvoke(new Action(() => Run(a)));
             pad.Start();
             MakeTray();
+            if (args.Contains("--updated")) { Updater.SayStarted(); Tell("Updated to version " + Updater.Current + "."); }
+            WatchForUpdates(args.Contains("--update-now"));
             media.Changed += OnMedia;
             try { await media.Start(); }
             catch (Exception e)
             {
                 Log.Write("Windows media controls", e);
-                tray.ShowBalloonTip(8000, "Game Music Overlay", "Windows' media controls aren't available, so music can't be controlled.", Forms.ToolTipIcon.Warning);
+                Tell("Windows' media controls aren't available, so music can't be controlled.", Forms.ToolTipIcon.Warning);
                 return;
             }
             if (keys.Failed.Count > 0)
-                tray.ShowBalloonTip(8000, "Game Music Overlay", "Another app already uses " + string.Join(", ", keys.Failed.Select(a => cfg.Keys[a].ToString())) + ". Change it in Settings.", Forms.ToolTipIcon.Warning);
+                Tell("Another app already uses " + string.Join(", ", keys.Failed.Select(a => cfg.Keys[a].ToString())) + ". Change it in Settings.", Forms.ToolTipIcon.Warning);
             if (!quiet) OpenPanel(); else if (cfg.Pinned) toast.ShowTrack(media);
+        }
+
+        /// Shows a Windows notification. Clicking it runs the action, if there is one.
+        void Tell(string text, Forms.ToolTipIcon icon = Forms.ToolTipIcon.None, Action click = null)
+        {
+            balloonClick = click;
+            tray.ShowBalloonTip(8000, "Game Music Overlay", text, icon);
+        }
+
+        /// Checks shortly after starting and then every few hours. It only offers a new version; nothing is installed without a click.
+        /// "--update-now" installs it straight away, which the update test uses.
+        async void WatchForUpdates(bool now)
+        {
+            try
+            {
+                if (!now) await Task.Delay(TimeSpan.FromSeconds(15));
+                Updater.CleanUp();
+                if (now && await updater.Check() && updater.Available != null) { await Update(); return; }
+                while (true)
+                {
+                    if (cfg.CheckUpdates) await updater.Check();
+                    if (cfg.CheckUpdates && updater.Available != null && updater.Available != announced)
+                    {
+                        announced = updater.Available;
+                        Tell("Version " + announced + " is available. Click here to update.", Forms.ToolTipIcon.Info, RunUpdate);
+                    }
+                    await Task.Delay(TimeSpan.FromHours(4));
+                }
+            }
+            catch (Exception e) { Log.Write("Updates", e); }
+        }
+
+        /// The update button in Settings and in the menu by the clock: installs what was found, or looks again.
+        async void RunUpdate()
+        {
+            try
+            {
+                if (updater.Busy) return;
+                if (updater.Available != null) { await Update(); return; }
+                var ok = await updater.Check();
+                if (settings != null) return;   // its button already shows the answer
+                if (!ok) Tell("Couldn't check for updates. Try again later.", Forms.ToolTipIcon.Warning);
+                else if (updater.Available == null) Tell("Version " + Updater.Current + " is up to date.");
+                else Tell("Version " + updater.Available + " is available. Click here to update.", Forms.ToolTipIcon.Info, RunUpdate);
+            }
+            catch (Exception e) { Log.Write("Updates", e); }
+        }
+
+        async Task Update()
+        {
+            announced = updater.Available;
+            if (await updater.Install())
+            {
+                // Step aside for the new version, and carry on as before if it doesn't start.
+                keys.Clear(); tray.Visible = false; panel.FadeOut(); toast.FadeOut();
+                running.Dispose();
+                if (await updater.StartNew()) { Shutdown(); return; }
+                updater.Undo();
+                ClaimRunning();
+                keys.Apply(cfg); tray.Visible = true;
+            }
+            Tell("The update didn't work, so you still have version " + Updater.Current + ". Click here to download it yourself.",
+                Forms.ToolTipIcon.Warning, () => System.Diagnostics.Process.Start(Updater.Page));
         }
 
         void Build()
@@ -107,7 +185,7 @@ namespace GameMusicOverlay
         {
             if (settings == null)
             {
-                settings = new SettingsWindow(cfg, keys, () => { panel.FadeOut(); toast.ShowTrack(media); }, () => { toast.FadeOut(); panel.Open(); });
+                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); toast.ShowTrack(media); }, () => { toast.FadeOut(); panel.Open(); });
                 settings.Closed += (s, e) => settings = null;
                 settings.Show();
             }
@@ -166,12 +244,15 @@ namespace GameMusicOverlay
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Open panel", null, (s, e) => OpenPanel());
             menu.Items.Add("Settings", null, (s, e) => OpenSettings());
+            var update = menu.Items.Add("Check for updates", null, (s, e) => RunUpdate());
+            menu.Opening += (s, e) => { update.Text = updater.Available == null ? "Check for updates" : "Update to " + updater.Available; update.Enabled = !updater.Busy; };
             menu.Items.Add("Exit", null, (s, e) => { tray.Visible = false; keys.Clear(); Shutdown(); });
             tray = new Forms.NotifyIcon
             {
                 Icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(App).Assembly.Location),
                 Text = "Game Music Overlay", ContextMenuStrip = menu, Visible = true,
             };
+            tray.BalloonTipClicked += (s, e) => balloonClick?.Invoke();
             tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) OpenPanel(); };
         }
 

@@ -1,0 +1,55 @@
+GAME MUSIC OVERLAY
+
+Double-click GameMusicOverlay.exe to start it. It sits next to the clock.
+There is nothing to install and no Spotify login.
+
+SHORTCUTS (change them in Settings)
+  Alt + [    previous song
+  Alt + ]    next song
+  Alt + \    play or pause
+  Alt + ;    music quieter
+  Alt + '    music louder
+  Alt + /    open the big mouse panel; press again for the small popup
+
+The volume shortcuts change only the music, not the game.
+On the mouse panel you can also scroll to change the volume, click the speaker
+to mute only the music, and turn shuffle and repeat on or off.
+To keep the small popup on screen all the time, turn on "Keep it on screen"
+in Settings. Otherwise it fades after 3 seconds. Either way, clicks go straight through it.
+The mouse panel closes by itself after 15 seconds without mouse movement over it.
+
+ON A CONTROLLER
+  D-pad right / left                     next / previous song (Forza Horizon only)
+  Hold LB, right stick up / down         music louder / quieter
+  Hold LB, click the right stick         play or pause
+  Hold LB, click and hold right stick    big panel; again for the small popup
+  Hold LB, right stick right / left      next / previous song (other games)
+This works only in Forza Horizon until you pick "All games" in Settings.
+The game sees these buttons too. In Forza Horizon, take Radio, Telemetry and
+Forza Link off D-pad left and right in the game's controller settings.
+After you press Menu, View or D-pad up, the D-pad won't change songs until you
+accelerate again. In other menus, like the one after a race, it still can.
+
+IF YOU DON'T SEE IT OVER A GAME
+Set the game's display mode to Windowed Fullscreen (or Borderless).
+True exclusive fullscreen hides every normal window. The shortcuts still work.
+
+LOOKS
+It changes to match the game in front: Forza Horizon and Fortnite have their
+own look, everything else gets the standard one. It only checks which app is in
+front and never touches the game. To see or keep one look, pick it under "Look"
+in Settings. "Automatic" goes back to following the game.
+
+UPDATES
+It looks for a new version on GitHub now and then and tells you when there is
+one. Click that message, or the button in Settings, to install it. Nothing is
+installed until you click. To stop the messages, turn off "Tell me about new
+versions" in Settings.
+
+TO REMOVE IT
+Untick "Start when I sign in" in Settings, choose Exit from the icon by the
+clock, then delete this folder. Settings are in %APPDATA%\GameMusicOverlay.
+
+
+The Forza and Fortnite looks use the Barlow Condensed and Archivo fonts
+(SIL Open Font License 1.1, https://openfontlicense.org).
