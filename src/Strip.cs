@@ -23,6 +23,7 @@ namespace GameMusicOverlay
         volatile bool stopped;
         IntPtr window, dc, bitmap, bits, before;
         byte[] slice;
+        int[] here, next, source;          // for each column: how much of its pixel and the next one, and where they are
         long started;
 
         public Strip(IntPtr owner, byte[] picture, int round, int x, int y, int width, int height, int fade, double speed, Action shown)
@@ -74,14 +75,39 @@ namespace GameMusicOverlay
             }
         }
 
-        /// Waits for the screen's next refresh and returns its time. Steps then match the refreshes exactly, even when
-        /// this thread wakes a little late.
+        static double clock;          // time of the current step
+        static bool noCompositorClock;
+
+        /// Waits for the screen's next refresh and returns the time to draw for.
+        ///
+        /// The thread never wakes exactly on time, and drawing for the moment it woke would show as jitter. So time goes on in
+        /// whole refreshes, and is only nudged towards the real clock.
         static long NextRefresh()
         {
             var info = new TimingInfo { cbSize = (uint)Marshal.SizeOf(typeof(TimingInfo)) };
-            if (DwmFlush() == 0 && DwmGetCompositionTimingInfo(IntPtr.Zero, ref info) == 0 && info.qpcVBlank != 0) return (long)info.qpcVBlank;
-            Thread.Sleep(8);
-            return Stopwatch.GetTimestamp();
+            var known = DwmGetCompositionTimingInfo(IntPtr.Zero, ref info) == 0 && info.qpcRefreshPeriod != 0;
+            var period = known ? info.qpcRefreshPeriod : Stopwatch.Frequency / 60.0;
+            while (true)
+            {
+                if (!known) Thread.Sleep(8); else WaitForRefresh();
+                double now = Stopwatch.GetTimestamp(), late = now - clock;
+                if (late < period / 2) { Thread.Sleep(0); continue; }     // still the same refresh
+                if (late > period * 8) clock = now;
+                else
+                {
+                    clock += Math.Round(late / period) * period;
+                    clock += (now - clock) * 0.03;
+                }
+                return (long)clock;
+            }
+        }
+
+        static void WaitForRefresh()
+        {
+            if (!noCompositorClock)
+                try { if (DCompositionWaitForCompositorClock(0, IntPtr.Zero, 100) == 0) return; }
+                catch (Exception e) when (e is EntryPointNotFoundException || e is DllNotFoundException) { noCompositorClock = true; }   // before Windows 11
+            DwmFlush();
         }
 
         void Open()
@@ -96,6 +122,7 @@ namespace GameMusicOverlay
             if (window == IntPtr.Zero || bitmap == IntPtr.Zero) { stopped = true; return; }
             before = SelectObject(dc, bitmap);
             slice = new byte[width * height * 4];
+            here = new int[width]; next = new int[width]; source = new int[width + 1];
         }
 
         void Draw(long now)
@@ -126,11 +153,19 @@ namespace GameMusicOverlay
             {
                 var show = Math.Min(1, (width - c - 0.5) / fade);
                 if (c < fade) show *= 1 - leaving * (1 - (c + 0.5) / fade);
-                int left = (int)(show * (256 - part)), right = (int)(show * part);
-                int a = (whole + c) % round * 4, b = (whole + c + 1) % round * 4, to = c * 4;
-                for (int r = 0; r < height; r++, a += round * 4, b += round * 4, to += width * 4)
-                    for (int k = 0; k < 4; k++) slice[to + k] = (byte)((picture[a + k] * left + picture[b + k] * right) >> 8);
+                here[c] = (int)(show * (256 - part)); next[c] = (int)(show * part);
+                source[c] = (whole + c) % round * 4;
             }
+            source[width] = (whole + width) % round * 4;
+            for (int r = 0, to = 0, row = 0; r < height; r++, row += round * 4)
+                for (int c = 0; c < width; c++, to += 4)
+                {
+                    int a = row + source[c], b = row + source[c + 1], h = here[c], n = next[c];
+                    slice[to] = (byte)((picture[a] * h + picture[b] * n) >> 8);
+                    slice[to + 1] = (byte)((picture[a + 1] * h + picture[b + 1] * n) >> 8);
+                    slice[to + 2] = (byte)((picture[a + 2] * h + picture[b + 2] * n) >> 8);
+                    slice[to + 3] = (byte)((picture[a + 3] * h + picture[b + 3] * n) >> 8);
+                }
         }
 
         void Close()
@@ -148,10 +183,11 @@ namespace GameMusicOverlay
         struct Blend { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
         [StructLayout(LayoutKind.Sequential)]
         struct Message { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public Native.POINT pt; }
-        /// The start of DWM_TIMING_INFO. Only the refresh time is used, the rest is room for Windows to fill in.
+        /// The start of DWM_TIMING_INFO. Only the time between refreshes is used, the rest is room for Windows to fill in.
         [StructLayout(LayoutKind.Sequential, Pack = 1, Size = 292)]
-        struct TimingInfo { public uint cbSize; public uint refreshNum, refreshDen; public ulong qpcRefreshPeriod; public uint composeNum, composeDen; public ulong qpcVBlank; }
+        struct TimingInfo { public uint cbSize; public uint refreshNum, refreshDen; public ulong qpcRefreshPeriod; }
 
+        [DllImport("dcomp.dll")] static extern int DCompositionWaitForCompositorClock(uint count, IntPtr handles, uint timeout);
         [DllImport("dwmapi.dll")] static extern int DwmFlush();
         [DllImport("dwmapi.dll")] static extern int DwmGetCompositionTimingInfo(IntPtr h, ref TimingInfo info);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowEx(int ex, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
