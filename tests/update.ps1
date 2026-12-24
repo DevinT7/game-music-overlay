@@ -66,7 +66,8 @@ try {
     'A new version that crashes when it starts'
     New-Item -ItemType Directory "$work/broken" | Out-Null
     Set-Content "$work/broken.cs" '[assembly: System.Reflection.AssemblyVersion("1.0.1.0")] class P { static int Main() { return 1; } }'
-    & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe "/out:$work/broken/GameMusicOverlay.exe" "$work/broken.cs"
+    & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe "/out:$work\broken\GameMusicOverlay.exe" "$work\broken.cs"   # csc misreads forward slashes
+    if ($LASTEXITCODE) { throw 'Could not build the broken version' }
     Copy-Item "$work/new/GameMusicOverlay.exe.config" "$work/broken"
     Offer "$work/broken"
     $old = Start-Old | Select-Object -Last 1
