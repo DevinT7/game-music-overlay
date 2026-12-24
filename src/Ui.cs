@@ -475,7 +475,7 @@ namespace GameMusicOverlay
         public void Pop(double seconds)
         {
             if (!IsVisible) Show();
-            Place();
+            Place(Up);
             if (!Shown || fading)
             {
                 BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)));
@@ -493,7 +493,8 @@ namespace GameMusicOverlay
 
         bool OnLeft => Theme.Fixed ? !Theme.OnRight : Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.BottomLeft;
 
-        protected void Place()
+        /// Gliding, it moves to its new place instead of jumping there.
+        protected void Place(bool glide = false)
         {
             var m = Native.ActiveMonitor();
             var scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
@@ -512,6 +513,7 @@ namespace GameMusicOverlay
             if (Math.Abs(size - zoom.ScaleX) > 0.001 || Math.Abs(width - card.Width) > 0.1) 
             {
                 zoom.ScaleX = zoom.ScaleY = size; card.Width = width;
+                glide = false;
                 Resized();
                 // The window takes its new size a moment later and goes back to its old place then.
                 Dispatcher.BeginInvoke(new Action(() => { if (Shown) Place(); }), DispatcherPriority.Loaded);
@@ -531,6 +533,45 @@ namespace GameMusicOverlay
             else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
+            MoveTo(x, y, glide);
+        }
+
+        const double GlideTime = 0.32;
+        readonly System.Diagnostics.Stopwatch glideClock = new System.Diagnostics.Stopwatch();
+        int fromX, fromY, toX, toY, atX, atY;
+        protected bool Gliding => glideClock.IsRunning;
+
+        void MoveTo(int x, int y, bool glide)
+        {
+            if (Gliding && x == toX && y == toY) return;
+            toX = x; toY = y;
+            if (!glide || (x == atX && y == atY)) { StopGlide(); Put(x, y); return; }
+            fromX = atX; fromY = atY;
+            if (!Gliding) CompositionTarget.Rendering += Glide;
+            glideClock.Restart();
+            // Text that runs would lag behind the card, so it starts again once it's there.
+            Resized();
+        }
+
+        void Glide(object s, EventArgs e)
+        {
+            var t = Math.Min(1, glideClock.Elapsed.TotalSeconds / GlideTime);
+            // Starts quickly and settles softly.
+            var part = 1 - Math.Pow(1 - t, 3);
+            Put((int)Math.Round(fromX + (toX - fromX) * part), (int)Math.Round(fromY + (toY - fromY) * part));
+            if (t >= 1) StopGlide();
+        }
+
+        void StopGlide()
+        {
+            if (!Gliding) return;
+            CompositionTarget.Rendering -= Glide;
+            glideClock.Reset();
+        }
+
+        void Put(int x, int y)
+        {
+            atX = x; atY = y;
             Native.PlaceOnTop(new WindowInteropHelper(this).Handle, x, y);
         }
 
@@ -543,7 +584,7 @@ namespace GameMusicOverlay
             fading = true;
             var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(260));
             // Fully hidden afterwards, so it costs the game nothing between popups.
-            a.Completed += (s, e) => { if (!fading) return; fading = false; Shown = false; Hide(); };
+            a.Completed += (s, e) => { if (!fading) return; fading = false; Shown = false; StopGlide(); Hide(); };
             BeginAnimation(OpacityProperty, a);
         }
     }
@@ -556,9 +597,9 @@ namespace GameMusicOverlay
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Every) };
         double differs;
         public bool Open { get; private set; } = Native.PointerShown();
-        public event Action Changed, Checked;
+        public event Action Changed;
 
-        public MenuWatch() { timer.Tick += (s, e) => { Look(Native.PointerShown()); Checked?.Invoke(); }; timer.Start(); }
+        public MenuWatch() { timer.Tick += (s, e) => Look(Native.PointerShown()); timer.Start(); }
 
         public void Look(bool pointer)
         {
@@ -580,12 +621,14 @@ namespace GameMusicOverlay
         public bool ShowingVolume { get; private set; }
 
         readonly MenuWatch menu = new MenuWatch();
+        readonly DispatcherTimer look = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
 
         public Toast(Settings cfg) : base(cfg, true)
         {
             // A match can start or end while it's up.
             menu.Changed += () => { spot = LobbySpot.PlayTab; if (Up && Theme.PopMenuWidth > 0) Place(); };
-            menu.Checked += () => { if (Up && FindSpot()) Place(); };
+            // Often enough that it leaves together with the tab.
+            look.Tick += (s, e) => { if (Up && !Gliding && FindSpot()) Place(true); };
             tick.Tick += (s, e) =>
             {
                 if (!Up || ShowingVolume) return;
@@ -593,7 +636,7 @@ namespace GameMusicOverlay
                 if (Cfg.Pinned) { if (Theme.Pick(Cfg) != Theme) Update(media); Place(); }
                 Progress();
             };
-            IsVisibleChanged += (s, e) => { if (IsVisible) tick.Start(); else tick.Stop(); };
+            IsVisibleChanged += (s, e) => { tick.IsEnabled = look.IsEnabled = IsVisible; };
         }
 
         /// Pinned, it goes back to the song after showing the volume. Otherwise it goes away.
