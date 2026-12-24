@@ -584,6 +584,27 @@ namespace GameMusicOverlay
         }
     }
 
+    /// Tells a game's menus from play by the mouse pointer: it stays visible in menus and is hidden during play.
+    /// Opening the map or inventory shows it for a few seconds too, so it has to stay a while to count.
+    class MenuWatch
+    {
+        const double Every = 0.5, OpenAfter = 4, ClosedAfter = 1;
+        readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Every) };
+        double differs;
+        public bool Open { get; private set; } = Native.PointerShown();
+        public event Action Changed;
+
+        public MenuWatch() { timer.Tick += (s, e) => Look(Native.PointerShown()); timer.Start(); }
+
+        public void Look(bool pointer)
+        {
+            differs = pointer == Open ? 0 : differs + Every;
+            if (differs < (Open ? ClosedAfter : OpenAfter)) return;
+            Open = pointer; differs = 0;
+            Changed?.Invoke();
+        }
+    }
+
     /// The small popup. Clicks pass straight through it to the game.
     class Toast : OverlayWindow
     {
@@ -594,8 +615,12 @@ namespace GameMusicOverlay
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         public bool ShowingVolume { get; private set; }
 
+        readonly MenuWatch menu = new MenuWatch();
+
         public Toast(Settings cfg) : base(cfg, true)
         {
+            // A match can start or end while it's up.
+            menu.Changed += () => { if (Up && !Held && Theme.PopMenuTop > 0) Place(); };
             tick.Tick += (s, e) =>
             {
                 if (!Up || ShowingVolume || Held) return;
@@ -615,7 +640,7 @@ namespace GameMusicOverlay
 
         void Progress() { if (media.Length.Ticks > 0) bar.Set((double)media.Position.Ticks / media.Length.Ticks); }
 
-        protected override double CardTop => Theme.PopTop;
+        protected override double CardTop => Theme.PopMenuTop > 0 && menu.Open ? Theme.PopMenuTop : Theme.PopTop;
         protected override string Kind => "Popup";
 
         const double MoveTime = 8;

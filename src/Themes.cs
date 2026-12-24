@@ -25,6 +25,7 @@ namespace GameMusicOverlay
         // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
         public bool Fixed, OnRight;
         public double Side, PopTop, PanTop;
+        public double PopMenuTop;            // for the popup in the game's menus; 0 = same place
 
         public static readonly Theme Standard = new Theme
         {
@@ -46,7 +47,8 @@ namespace GameMusicOverlay
         };
 
         /// Dark purple like the level bar, with a yellow button like Play.
-        /// Popup fits between the top edge and the level bar; the panel leaves the menu on the right free.
+        /// In a match the popup fits between the top edge and the level bar. The lobby has its tabs there, so in
+        /// menus it goes between the news and the game mode. The panel leaves the menu on the right free.
         public static readonly Theme Fortnite = new Theme
         {
             Name = "Fortnite", TitleFont = Fonts.Get("GMO Royale Title"), TextFont = Fonts.Get("GMO Royale Text"), OwnBold = true,
@@ -54,7 +56,7 @@ namespace GameMusicOverlay
             Radius = 14, ArtRadius = 10, ButtonRadius = 12, PlayWidth = 104, PlayHeight = 76, PlayRadius = 12, PanPad = 26,
             Card = Look.B("#FF171340"), Play = Look.B("#F3F52F"), PlayInk = Look.B("#15132E"), Volume = Look.B("#F3F52F"),
             Track = Look.B("#618264FF"), Segments = 10, PopBar = 9, PanBar = 14, BarRadius = 1,
-            Fixed = true, Side = 0.028, PopTop = 0.054, PanTop = 0.089,
+            Fixed = true, Side = 0.028, PopTop = 0.054, PopMenuTop = 0.365, PanTop = 0.089,
         };
 
         /// Goes only by the name of the app in front. The game itself is never opened or read.

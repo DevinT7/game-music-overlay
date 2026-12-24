@@ -49,7 +49,7 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 - **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit run past in a loop, and the popup waits until you can read them.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
 - **Put them where you like:** drag the mouse panel by any empty part. To move the popup, click the arrows at the bottom right of the panel, then drag it. Each game remembers its own spots.
-- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Everything else gets a standard one colored from the album art. You can also pick one look in Settings.
+- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Everything else gets a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup moves down, clear of the tabs at the top.
 
 ## Updates
 
