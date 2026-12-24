@@ -26,6 +26,24 @@ Windows may show a warning the first time because the app isn't signed. It needs
 
 You can change all of them in Settings. The volume shortcuts change only the music, not the game.
 
+### On a controller
+
+This works with Xbox controllers and others that Windows sees as one.
+
+| Buttons | What it does |
+| --- | --- |
+| D-pad right / left | Next / previous song (Forza Horizon only) |
+| Hold `LB`, right stick up / down | Music louder / quieter |
+| Hold `LB`, click the right stick | Play or pause |
+| Hold `LB`, click and hold the right stick | Open the panel; again for the small popup |
+| Hold `LB`, right stick right / left | Next / previous song (other games) |
+
+Controller shortcuts work only in Forza Horizon until you pick "All games" in Settings.
+
+The game sees these buttons too. In Forza Horizon, clear D-pad left and right first, under Settings > Controls: Radio, Telemetry and Forza Link can use them. `LB` is the clutch and clicking the right stick sounds the horn.
+
+The D-pad also moves through menus, and the app can't see when one is open. So after you press Menu, View or D-pad up, it ignores the D-pad until you accelerate again. In menus that open another way, such as after a race, the D-pad can still change the song.
+
 ## Features
 
 - **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit slide past, and the popup waits until you can read them.

@@ -18,6 +18,18 @@ To keep the small popup on screen all the time, turn on "Keep it on screen"
 in Settings. Otherwise it fades after 3 seconds. Either way, clicks go straight through it.
 The mouse panel closes by itself after 15 seconds without mouse movement over it.
 
+ON A CONTROLLER
+  D-pad right / left                     next / previous song (Forza Horizon only)
+  Hold LB, right stick up / down         music louder / quieter
+  Hold LB, click the right stick         play or pause
+  Hold LB, click and hold right stick    big panel; again for the small popup
+  Hold LB, right stick right / left      next / previous song (other games)
+This works only in Forza Horizon until you pick "All games" in Settings.
+The game sees these buttons too. In Forza Horizon, take Radio, Telemetry and
+Forza Link off D-pad left and right in the game's controller settings.
+After you press Menu, View or D-pad up, the D-pad won't change songs until you
+accelerate again. In other menus, like the one after a race, it still can.
+
 IF YOU DON'T SEE IT OVER A GAME
 Set the game's display mode to Windowed Fullscreen (or Borderless).
 True exclusive fullscreen hides every normal window. The shortcuts still work.

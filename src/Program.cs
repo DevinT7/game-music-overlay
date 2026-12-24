@@ -88,6 +88,9 @@ namespace GameMusicOverlay
             var quiet = args.Contains("--quiet");
             Build();
             keys.Apply(cfg);
+            var pad = new Pad(cfg);
+            pad.Pressed += a => Dispatcher.BeginInvoke(new Action(() => Run(a)));
+            pad.Start();
             MakeTray();
             if (args.Contains("--updated")) { Updater.SayStarted(); Tell("Updated to version " + Updater.Current + "."); }
             WatchForUpdates(args.Contains("--update-now"));
@@ -309,6 +312,7 @@ namespace GameMusicOverlay
                     keys = new Hotkeys(); keys.Apply(cfg);
                     o.Add("Shortcuts free: " + (keys.Failed.Count == 0 ? "all" : "taken: " + string.Join(", ", keys.Failed)));
                     keys.Clear();
+                    try { o.Add("Controllers: " + Pad.Count()); } catch (Exception x) { o.Add("Controllers: can't read them, " + x.Message); }
                     await media.Start();
                     o.Add("Media controls: ok");
                     o.Add($"App: {media.AppId}; has song: {media.HasTrack}; art: {media.Art != null}; playing: {media.Playing}; can seek: {media.CanSeek}; shuffle: {media.CanShuffle}; repeat: {media.CanRepeat}; length: {media.Length}");
