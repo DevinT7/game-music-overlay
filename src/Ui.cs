@@ -214,6 +214,102 @@ namespace GameMusicOverlay
         public void Set(double v) { if (Dragging) return; value = Clamp(v); InvalidateVisual(); }
     }
 
+    /// Text that slides sideways when it is too long to fit, so all of it can be read.
+    class Marquee : FrameworkElement
+    {
+        const double Fade = 24;                          // width of the soft right edge, in the text's units
+        const double Before = 1.2, After = 1, MostTravel = 5;   // seconds
+        readonly TextBlock label;
+        readonly int lines;
+        readonly bool loop;
+        readonly TranslateTransform slide = new TranslateTransform();
+        double overflow;
+        bool started;
+
+        /// With more than one line it wraps first, and slides only when that isn't enough.
+        /// A looping one keeps going, otherwise it slides once.
+        public Marquee(TextBlock label, int lines = 1, bool loop = false)
+        {
+            this.label = label; this.lines = lines; this.loop = loop;
+            label.RenderTransform = slide;
+            AddVisualChild(label); AddLogicalChild(label);
+            // Never left running while hidden, so it costs the game nothing.
+            IsVisibleChanged += (s, e) => Restart();
+        }
+
+        protected override int VisualChildrenCount => 1;
+        protected override Visual GetVisualChild(int index) => label;
+
+        public string Text
+        {
+            get => label.Text;
+            set { if (label.Text == value) return; label.Text = value; InvalidateMeasure(); Restart(); }
+        }
+
+        /// Seconds it takes to show everything, or 0 when it all fits.
+        public double ReadingTime => overflow > 0 ? Before + Travel + After : 0;
+        double Travel => Math.Min(MostTravel, overflow / (label.FontSize * 1.6));
+
+        public void Restart()
+        {
+            started = false;
+            slide.BeginAnimation(TranslateTransform.XProperty, null);
+            InvalidateArrange();
+        }
+
+        protected override Size MeasureOverride(Size room)
+        {
+            Wrap(false);
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var full = label.DesiredSize.Width;
+            overflow = 0;
+            if (full <= room.Width) return label.DesiredSize;
+            if (lines > 1)
+            {
+                Wrap(true);
+                label.Measure(new Size(room.Width, double.PositiveInfinity));
+                if (label.DesiredSize.Height <= label.LineHeight * lines + 2) return label.DesiredSize;
+                Wrap(false);
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            }
+            overflow = full - room.Width + Fade;
+            return new Size(room.Width, label.DesiredSize.Height);
+        }
+
+        void Wrap(bool on)
+        {
+            var want = on ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            if (label.TextWrapping != want) label.TextWrapping = want;
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            label.Arrange(new Rect(0, 0, Math.Max(size.Width, label.DesiredSize.Width), size.Height));
+            ClipToBounds = overflow > 0;
+            OpacityMask = overflow > 0 ? new LinearGradientBrush(Colors.Black, Colors.Transparent, new Point(size.Width - Fade, 0), new Point(size.Width, 0))
+                { MappingMode = BrushMappingMode.Absolute } : null;
+            if (!started && IsVisible) Start();
+            return size;
+        }
+
+        void Start()
+        {
+            started = true;
+            if (overflow <= 0) return;
+            var end = Before + Travel + After;
+            KeyTime At(double seconds) => KeyTime.FromTimeSpan(TimeSpan.FromSeconds(seconds));
+            var a = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(0, At(0)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(0, At(Before)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow, At(Before + Travel)));
+            a.KeyFrames.Add(new LinearDoubleKeyFrame(-overflow, At(end)));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(0, At(end + 0.4), new CubicEase { EasingMode = EasingMode.EaseInOut }));
+            if (loop) { a.KeyFrames.Add(new LinearDoubleKeyFrame(0, At(end + 1.5))); a.RepeatBehavior = RepeatBehavior.Forever; }
+            Timeline.SetDesiredFrameRate(a, 60);
+            slide.BeginAnimation(TranslateTransform.XProperty, a);
+        }
+    }
+
     /// Always-on-top window that never takes focus away from the game. Redrawn when the look changes.
     abstract class OverlayWindow : Window
     {
@@ -385,7 +481,7 @@ namespace GameMusicOverlay
     class Toast : OverlayWindow
     {
         ArtView art;
-        TextBlock title, sub;
+        Marquee title, sub;
         Bar bar;
         Media media;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -418,7 +514,7 @@ namespace GameMusicOverlay
         {
             var t = Theme;
             art = Lean(new ArtView(t.PopArt, t.ArtRadius, true));
-            title = Heading(t.PopTitle); sub = Small(t.PopText);
+            title = new Marquee(Heading(t.PopTitle)); sub = new Marquee(Small(t.PopText));
             bar = new Bar(t.PopBar, t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0) };
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
@@ -442,7 +538,15 @@ namespace GameMusicOverlay
 
         /// True when it took the big panel's place, so the next press puts it away.
         public bool AfterPanel { get; private set; }
-        public void ShowTrack(Media m, bool afterPanel = false) { AfterPanel = afterPanel; ShowingVolume = false; Update(m); Pop(Cfg.Seconds); }
+        public void ShowTrack(Media m, bool afterPanel = false)
+        {
+            AfterPanel = afterPanel; ShowingVolume = false;
+            Update(m);
+            title.Restart(); sub.Restart();
+            Pop(Cfg.Seconds);
+            // A long name gets the time it needs to slide past.
+            Keep(Math.Max(Cfg.Seconds, Math.Max(title.ReadingTime, sub.ReadingTime)));
+        }
 
         public void ShowVolume(Media m, float? level)
         {
@@ -466,7 +570,8 @@ namespace GameMusicOverlay
         readonly Action openSettings;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         ArtView art;
-        TextBlock title, artist, now, length, percent;
+        TextBlock now, length, percent;
+        Marquee title, artist;
         Bar seek, volume;
         Path playIcon, shuffleIcon, repeatIcon, speakerIcon;
         Border play, shuffle, repeat;
@@ -489,16 +594,17 @@ namespace GameMusicOverlay
             var t = Theme;
             var k = t.PanWidth / 390;   // buttons follow the size of the panel
             art = Lean(new ArtView(t.PanArt, t.ArtRadius, false));
-            title = Heading(t.PanTitle); artist = Small(t.PanText);
+            var heading = Heading(t.PanTitle);
             now = Small(t.PanText - 2); length = Small(t.PanText - 2); percent = Small(t.PanText - 2);
 
             var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -6, 0) };
             corner.Children.Add(Look.Button(Look.Icon(Look.Sliders, 14 * k, Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Settings", () => { FadeOut(); openSettings(); }));
             corner.Children.Add(Look.Button(Look.Icon(Look.Close, 10 * k, Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Close", FadeOut));
             DockPanel.SetDock(corner, Dock.Right);
-            // Long titles get a second line before they are cut.
-            title.TextWrapping = TextWrapping.Wrap; title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            title.LineHeight = Math.Round(t.PanTitle * (t.Slant != 0 ? 1.02 : 1.24)); title.MaxHeight = title.LineHeight * 2 + 2;
+            // Long titles get a second line before they start to slide.
+            heading.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            heading.LineHeight = Math.Round(t.PanTitle * (t.Slant != 0 ? 1.02 : 1.24));
+            title = new Marquee(heading, 2, true); artist = new Marquee(Small(t.PanText), 1, true);
             artist.Margin = new Thickness(0, 4, 0, 0);
             var text = new StackPanel { Margin = new Thickness(18, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(artist);
