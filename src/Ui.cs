@@ -215,6 +215,143 @@ namespace GameMusicOverlay
         public void Set(double v) { if (Dragging) return; value = Clamp(v); InvalidateVisual(); }
     }
 
+    /// Text that runs round in a loop when it is too long to fit, so all of it can be read. Text that fits stays still.
+    class Marquee : FrameworkElement
+    {
+        const double Fade = 24, Gap = 56;        // soft edges, and the space before the text comes round again
+        const double Before = 1, Longest = 9;    // seconds it rests first, and that a popup waits for it at most
+        readonly TextBlock label;
+        readonly int lines;
+        readonly DispatcherTimer rest = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Before) };
+        double full, overflow;
+        Strip strip;
+        Window window;
+
+        /// With more than one line it wraps first, and moves only when that isn't enough.
+        public Marquee(TextBlock label, int lines = 1)
+        {
+            this.label = label; this.lines = lines;
+            AddVisualChild(label); AddLogicalChild(label);
+            rest.Tick += (s, e) => { rest.Stop(); Run(); };
+            // Never left running while hidden, so it costs the game nothing.
+            IsVisibleChanged += (s, e) => Restart();
+            Unloaded += (s, e) => Stop();
+        }
+
+        protected override int VisualChildrenCount => 1;
+        protected override Visual GetVisualChild(int index) => label;
+
+        public string Text
+        {
+            get => label.Text;
+            set { if (label.Text == value) return; label.Text = value; InvalidateMeasure(); Restart(); }
+        }
+
+        /// Text units a second.
+        double Speed => label.FontSize * 2;
+        /// Seconds until the end of the text has come into view, or 0 when it all fits.
+        public double ReadingTime => overflow > 0 ? Math.Min(Longest, Before + overflow / Speed + 0.8) : 0;
+
+        /// Goes back to the start of the text and rests there for a moment.
+        public void Restart()
+        {
+            Stop();
+            if (IsVisible) rest.Start();
+        }
+
+        void Stop()
+        {
+            rest.Stop();
+            if (strip == null) return;
+            strip.Stop(); strip = null;
+            label.Opacity = 1;
+            window.LocationChanged -= Follow;
+            OpacityChange.RemoveValueChanged(window, Dim);
+        }
+
+        protected override Size MeasureOverride(Size room)
+        {
+            Wrap(false);
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            full = label.DesiredSize.Width;
+            overflow = 0;
+            if (full <= room.Width) return label.DesiredSize;
+            if (lines > 1)
+            {
+                Wrap(true);
+                label.Measure(new Size(room.Width, double.PositiveInfinity));
+                if (label.DesiredSize.Height <= label.LineHeight * lines + 2) return label.DesiredSize;
+                Wrap(false);
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            }
+            overflow = full - room.Width + Fade;
+            return new Size(room.Width, label.DesiredSize.Height);
+        }
+
+        void Wrap(bool on)
+        {
+            var want = on ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            if (label.TextWrapping != want) label.TextWrapping = want;
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            label.Arrange(new Rect(0, 0, Math.Max(size.Width, label.DesiredSize.Width), size.Height));
+            ClipToBounds = overflow > 0;
+            OpacityMask = overflow > 0 ? new LinearGradientBrush(Colors.Black, Colors.Transparent, new Point(size.Width - Fade, 0), new Point(size.Width, 0))
+                { MappingMode = BrushMappingMode.Absolute } : null;
+            return size;
+        }
+
+        static readonly System.ComponentModel.DependencyPropertyDescriptor OpacityChange =
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(OpacityProperty, typeof(Window));
+
+        /// Hands the text over to a strip that moves it.
+        void Run()
+        {
+            if (overflow <= 0 || !IsVisible || strip != null) return;
+            window = Window.GetWindow(this);
+            Point at = PointToScreen(new Point()), end = PointToScreen(new Point(ActualWidth, ActualHeight));
+            var scale = (end.X - at.X) / ActualWidth;
+            int x = (int)Math.Floor(at.X), y = (int)Math.Floor(at.Y), width = (int)Math.Ceiling(end.X) - x, height = (int)Math.Ceiling(end.Y) - y;
+            var round = (int)Math.Round((full + Gap) * scale);
+            Strip mine = null;
+            mine = new Strip(new WindowInteropHelper(window).Handle, Picture(round, height, scale, at.X - x, at.Y - y), round, x, y, width, height,
+                (int)(Fade * scale), Speed * scale, () => Dispatcher.BeginInvoke(new Action(() => { if (strip == mine) label.Opacity = 0; })))
+                { Opacity = window.Opacity };
+            strip = mine;
+            window.LocationChanged += Follow;
+            OpacityChange.AddValueChanged(window, Dim);
+            strip.Start();
+        }
+
+        /// The text as it looks on screen, followed by the gap.
+        byte[] Picture(int width, int height, double scale, double left, double top)
+        {
+            var copy = new TextBlock
+            {
+                Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize, FontWeight = label.FontWeight, Foreground = label.Foreground,
+                LineStackingStrategy = label.LineStackingStrategy, LineHeight = label.LineHeight,
+            };
+            // The strip starts on a whole pixel, so the text keeps the fraction it had.
+            copy.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            copy.Arrange(new Rect(new Point(left / scale, top / scale + (ActualHeight - copy.DesiredSize.Height) / 2), copy.DesiredSize));
+            var bitmap = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bitmap.Render(copy);
+            var pixels = new byte[width * height * 4];
+            bitmap.CopyPixels(pixels, width * 4, 0);
+            return pixels;
+        }
+
+        void Follow(object s, EventArgs e)
+        {
+            var at = PointToScreen(new Point());
+            strip?.Move((int)Math.Floor(at.X), (int)Math.Floor(at.Y));
+        }
+
+        void Dim(object s, EventArgs e) { if (strip != null) strip.Opacity = window.Opacity; }
+    }
+
     /// Always-on-top window that never takes focus away from the game. Redrawn when the look changes.
     abstract class OverlayWindow : Window
     {
@@ -451,7 +588,7 @@ namespace GameMusicOverlay
     class Toast : OverlayWindow
     {
         ArtView art;
-        TextBlock title, sub;
+        Marquee title, sub;
         Bar bar;
         Media media;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -511,7 +648,7 @@ namespace GameMusicOverlay
         {
             var t = Theme;
             art = Lean(new ArtView(t.PopArt, t.ArtRadius, true));
-            title = Heading(t.PopTitle); sub = Small(t.PopText);
+            title = new Marquee(Heading(t.PopTitle)); sub = new Marquee(Small(t.PopText));
             bar = new Bar(t.PopBar, t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0) };
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
@@ -540,7 +677,16 @@ namespace GameMusicOverlay
 
         /// True when it took the big panel's place, so the next press puts it away.
         public bool AfterPanel { get; private set; }
-        public void ShowTrack(Media m, bool afterPanel = false) { AfterPanel = afterPanel; ShowingVolume = false; Update(m); Pop(moving ? MoveTime : Cfg.Seconds); }
+        public void ShowTrack(Media m, bool afterPanel = false)
+        {
+            AfterPanel = afterPanel; ShowingVolume = false;
+            Update(m);
+            title.Restart(); sub.Restart();
+            var least = moving ? MoveTime : Cfg.Seconds;
+            Pop(least);
+            // A long name gets the time it needs to be read.
+            Keep(Math.Max(least, Math.Max(title.ReadingTime, sub.ReadingTime)));
+        }
 
         public void ShowVolume(Media m, float? level)
         {
@@ -564,7 +710,8 @@ namespace GameMusicOverlay
         readonly Action openSettings, movePopup;
         readonly DispatcherTimer tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         ArtView art;
-        TextBlock title, artist, now, length, percent;
+        TextBlock now, length, percent;
+        Marquee title, artist;
         Bar seek, volume;
         Path playIcon, shuffleIcon, repeatIcon, speakerIcon;
         Border play, shuffle, repeat;
@@ -588,16 +735,17 @@ namespace GameMusicOverlay
             var t = Theme;
             var k = t.PanWidth / 390;   // buttons follow the size of the panel
             art = Lean(new ArtView(t.PanArt, t.ArtRadius, false));
-            title = Heading(t.PanTitle); artist = Small(t.PanText);
+            var heading = Heading(t.PanTitle);
             now = Small(t.PanText - 2); length = Small(t.PanText - 2); percent = Small(t.PanText - 2);
 
             var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -6, 0) };
             corner.Children.Add(Look.Button(Look.Icon(Look.Sliders, 14 * k, Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Settings", () => { FadeOut(); openSettings(); }));
             corner.Children.Add(Look.Button(Look.Icon(Look.Close, 10 * k, Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Close", FadeOut));
             DockPanel.SetDock(corner, Dock.Right);
-            // Long titles get a second line before they are cut.
-            title.TextWrapping = TextWrapping.Wrap; title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            title.LineHeight = Math.Round(t.PanTitle * (t.Slant != 0 ? 1.02 : 1.24)); title.MaxHeight = title.LineHeight * 2 + 2;
+            // Long titles get a second line before they start to slide.
+            heading.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            heading.LineHeight = Math.Round(t.PanTitle * (t.Slant != 0 ? 1.02 : 1.24));
+            title = new Marquee(heading, 2); artist = new Marquee(Small(t.PanText));
             artist.Margin = new Thickness(0, 4, 0, 0);
             var text = new StackPanel { Margin = new Thickness(18, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(artist);
