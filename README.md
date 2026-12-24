@@ -4,6 +4,8 @@ Control your music on Windows without leaving your game. Skip, pause and change 
 
 It works with the Spotify desktop app and other players that show up in Windows' media controls. There is no Spotify login and nothing to install.
 
+![The small song popup in its Forza look, over Forza Horizon 5](images/forza-popup.jpg)
+
 ## Download
 
 1. Download [GameMusicOverlay-2.2.0.zip](https://github.com/DevinT7/game-music-overlay/raw/main/download/GameMusicOverlay-2.2.0.zip) and unzip it anywhere.
@@ -52,6 +54,10 @@ The app ends up in `src/bin/Release/net48`.
 ## Remove it
 
 Turn off "Start when I sign in" in Settings, choose Exit from the icon by the clock, then delete the folder. Settings are kept in `%APPDATA%\GameMusicOverlay`.
+
+## License
+
+The code is under the [MIT License](LICENSE). The bundled fonts keep their own license, listed below.
 
 ## Credits
 
