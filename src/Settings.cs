@@ -78,13 +78,13 @@ namespace GameMusicOverlay
             [Act.Panel] = new Combo(Native.MOD_ALT, 0xBF),
         };
         public const string Desktop = "Desktop";
-        /// Where windows were dragged to, by "Popup.<game>" or "Panel.<game>". 0 to 1 across and down the free space,
+        /// Where windows were dragged to, by "Popup.<game>", "Popup.<game>.Menu" or "Panel.<game>". 0 to 1 across and down the free space,
         /// so 1 is always the far edge whatever the size of the window or screen.
         public Dictionary<string, Point> Spots = new Dictionary<string, Point>();
         public Corner Corner = Corner.TopLeft;
         public int Seconds = 3, Size = 100;
         public LookChoice Look = LookChoice.Automatic;
-        public bool PopupOnChange = true, Pinned, CheckUpdates = true;
+        public bool PopupOnChange = true, Pill = true, Pinned, CheckUpdates = true;
         public PadUse Pad = PadUse.Forza;
 
         public static Settings Load()
@@ -104,6 +104,7 @@ namespace GameMusicOverlay
                     else if (k == "Size" && int.TryParse(v, out var z)) s.Size = Math.Max(70, Math.Min(130, z));
                     else if (k == "Seconds" && int.TryParse(v, out var n)) s.Seconds = Math.Max(1, Math.Min(10, n));
                     else if (k == "PopupOnChange") s.PopupOnChange = v == "True";
+                    else if (k == "Pill") s.Pill = v == "True";
                     else if (k == "Pinned") s.Pinned = v == "True";
                     else if (k == "CheckUpdates") s.CheckUpdates = v == "True";
                     else if (k.StartsWith("Spot."))
@@ -131,7 +132,7 @@ namespace GameMusicOverlay
             try
             {
                 Directory.CreateDirectory(Folder);
-                var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pinned=" + Pinned, "Controller=" + Pad };
+                var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pill=" + Pill, "Pinned=" + Pinned, "Controller=" + Pad };
                 lines.Add("CheckUpdates=" + CheckUpdates);
                 lines.AddRange(Keys.Select(k => $"Key.{k.Key}={k.Value.Mods},{k.Value.Vk}"));
                 lines.AddRange(Spots.Select(p => FormattableString.Invariant($"Spot.{p.Key}={p.Value.X:0.####},{p.Value.Y:0.####}")));

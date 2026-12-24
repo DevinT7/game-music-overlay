@@ -46,10 +46,11 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 
 ## Features
 
-- **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it.
+- **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit run past in a loop, and the popup waits until you can read them.
+- **Pill outside games:** a small black pill rests at the top center of the screen, like the Dynamic Island on an iPhone. Point at it for the song and its buttons, scroll on it for the volume, or click the cover for more. It names each new song for a moment. You can turn it off in Settings.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
-- **Put them where you like:** drag the mouse panel by any empty part. To move the popup, click the arrows at the bottom right of the panel, then drag it. Each game remembers its own spots.
-- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Everything else gets a standard one colored from the album art. You can also pick one look in Settings.
+- **Put them where you like:** drag the mouse panel by any empty part. To move the popup, click the arrows at the bottom right of the panel, then drag it. Each game remembers its own spots, and the Fortnite lobby has a separate one. The pill outside games stays at the top center.
+- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
 
@@ -63,7 +64,7 @@ Set the game's display mode to Windowed Fullscreen (or Borderless). True exclusi
 
 ## Does it touch the game?
 
-No. It is a normal always-on-top window with standard Windows shortcuts. It checks only the name of the app in front, to choose a look, and does not read or change the game. That said, no one can promise how a particular anti-cheat treats any overlay.
+No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front, to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a small patch of the screen, like a screenshot, to see if the panel behind your profile picture is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
 
 ## Build it yourself
 

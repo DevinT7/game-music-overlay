@@ -50,7 +50,7 @@ namespace GameMusicOverlay
     {
         readonly Settings cfg = Settings.Load();
         readonly Media media = new Media();
-        Hotkeys keys; Toast toast; Panel panel; SettingsWindow settings; Forms.NotifyIcon tray;
+        Hotkeys keys; Toast toast; Island island; Panel panel; SettingsWindow settings; Forms.NotifyIcon tray;
         readonly Updater updater = new Updater();
         static Mutex running;
         Action balloonClick;
@@ -104,7 +104,8 @@ namespace GameMusicOverlay
             }
             if (keys.Failed.Count > 0)
                 Tell("Another app already uses " + string.Join(", ", keys.Failed.Select(a => cfg.Keys[a].ToString())) + ". Change it in Settings.", Forms.ToolTipIcon.Warning);
-            if (!quiet) OpenPanel(); else if (cfg.Pinned) toast.ShowTrack(media);
+            island.Update(); island.Start();
+            if (!quiet) OpenPanel(); else if (cfg.Pinned && !island.Outside) toast.ShowTrack(media);
         }
 
         /// Shows a Windows notification. Clicking it runs the action, if there is one.
@@ -159,12 +160,12 @@ namespace GameMusicOverlay
             if (await updater.Install())
             {
                 // Step aside for the new version, and carry on as before if it doesn't start.
-                keys.Clear(); tray.Visible = false; panel.FadeOut(); toast.FadeOut();
+                keys.Clear(); tray.Visible = false; panel.FadeOut(); toast.FadeOut(); island.Stop();
                 running.Dispose();
                 if (await updater.StartNew()) { Shutdown(); return; }
                 updater.Undo();
                 ClaimRunning();
-                keys.Apply(cfg); tray.Visible = true;
+                keys.Apply(cfg); tray.Visible = true; island.Start();
             }
             Tell("The update didn't work, so you still have version " + Updater.Current + ". Click here to download it yourself.",
                 Forms.ToolTipIcon.Warning, () => System.Diagnostics.Process.Start(Updater.Page));
@@ -176,16 +177,29 @@ namespace GameMusicOverlay
             keys.Pressed += Run;
             toast = new Toast(cfg);
             panel = new Panel(cfg, media, Run, OpenSettings, () => toast.StartMove(media));
-            panel.PutAway += () => { if (cfg.Pinned) toast.ShowTrack(media); };
+            island = new Island(cfg, media, Run, OpenPanel, () => panel.Up);
+            panel.PutAway += () => { if (cfg.Pinned && !island.Outside) toast.ShowTrack(media); island.TakeOver(); };
+            island.FrontChanged += () =>
+            {
+                if (island.Outside) toast.FadeOut();
+                else if (cfg.Pinned && !panel.Up) toast.ShowTrack(media);
+            };
         }
 
-        void OpenPanel() { if (panel != null && !panel.Up) { toast.FadeOut(); panel.Open(); } }
+        void OpenPanel() { if (panel != null && !panel.Up) { toast.FadeOut(); panel.Open(); island.Check(); } }
+
+        /// The song in the pill or the popup, whichever fits what is in front.
+        void ShowTrack(bool afterPanel = false)
+        {
+            island.Check();
+            if (island.Outside) island.ShowTrack(); else toast.ShowTrack(media, afterPanel);
+        }
 
         void OpenSettings()
         {
             if (settings == null)
             {
-                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); toast.ShowTrack(media); }, () => { toast.FadeOut(); panel.Open(); });
+                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); ShowTrack(); }, () => { toast.FadeOut(); panel.Open(); });
                 settings.Closed += (s, e) => settings = null;
                 settings.Show();
             }
@@ -194,8 +208,9 @@ namespace GameMusicOverlay
 
         void OnMedia(bool newSong)
         {
+            island.Update();
             if (panel.Shown) { panel.Update(); return; }
-            if (newSong && (cfg.PopupOnChange || skips > 0)) { skips = 0; toast.ShowTrack(media); }
+            if (newSong && (cfg.PopupOnChange || skips > 0)) { skips = 0; ShowTrack(); }
             else if (toast.Shown && skips == 0 && !toast.ShowingVolume) toast.Update(media);
         }
 
@@ -207,7 +222,8 @@ namespace GameMusicOverlay
                 {
                     // Big panel first, the small popup on a second press, and a third puts it away.
                     // A pinned popup stays, so there the key just switches between the two.
-                    if (panel.Up) { panel.FadeOut(); toast.ShowTrack(media, true); }
+                    // Outside a game the panel just goes back into the pill.
+                    if (panel.Up) { panel.FadeOut(); if (!island.Outside) toast.ShowTrack(media, true); }
                     else if (toast.Up && toast.AfterPanel && !cfg.Pinned) toast.FadeOut();
                     else OpenPanel();
                     return;
@@ -215,7 +231,9 @@ namespace GameMusicOverlay
                 if (a == Act.VolumeDown || a == Act.VolumeUp)
                 {
                     var level = AppVolume.Change(media.ProcessName, v => (float)Math.Round(v + (a == Act.VolumeUp ? 0.05f : -0.05f), 2));
-                    if (panel.Shown) panel.SetVolume(level); else toast.ShowVolume(media, level);
+                    if (panel.Shown) panel.SetVolume(level);
+                    else if (island.Outside) island.ShowVolume(level);
+                    else toast.ShowVolume(media, level);
                     return;
                 }
                 if (!media.HasTrack) await media.Refresh();
@@ -224,7 +242,7 @@ namespace GameMusicOverlay
                     await media.Toggle();
                     await Task.Delay(150);
                     await media.Refresh();
-                    if (!panel.Shown) toast.ShowTrack(media);
+                    if (!panel.Shown) ShowTrack();
                     return;
                 }
                 // The popup appears when the new song arrives. If it never does
@@ -234,7 +252,7 @@ namespace GameMusicOverlay
                 await Task.Delay(1200);
                 if (skips == 0) return;
                 skips = 0;
-                if (!panel.Shown) toast.ShowTrack(media);
+                if (!panel.Shown) ShowTrack();
             }
             catch (Exception e) { skips = 0; Log.Write(a.ToString(), e); }
         }

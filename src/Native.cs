@@ -24,6 +24,11 @@ namespace GameMusicOverlay
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int max);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
         [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
@@ -31,7 +36,11 @@ namespace GameMusicOverlay
         [StructLayout(LayoutKind.Sequential)]
         public struct POINT { public int X, Y; }
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
-        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public POINT ptScreenPos; }
+        const int CURSOR_SHOWING = 1;
+        [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO c);
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
@@ -50,19 +59,42 @@ namespace GameMusicOverlay
         public static POINT Cursor() { GetCursorPos(out var p); return p; }
         public static RECT WindowRect(IntPtr h) { GetWindowRect(h, out var r); return r; }
 
-        /// True when the window in front fills its whole screen, as games do.
-        public static bool FrontFillsScreen()
-        {
-            RECT w = WindowRect(GetForegroundWindow()), m = ActiveMonitor();
-            return w.Left <= m.Left && w.Top <= m.Top && w.Right >= m.Right && w.Bottom >= m.Bottom;
-        }
-
         /// Screen area of whichever monitor holds the window in front (the game).
         public static RECT ActiveMonitor()
         {
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 1), ref mi);
             return mi.rcMonitor;
+        }
+
+        /// Whether the window in front covers its whole screen, as games do. A maximized window doesn't count,
+        /// and neither do the desktop, the task switcher and the Start menu.
+        public static bool FullScreen()
+        {
+            var h = GetForegroundWindow();
+            if (!GetWindowRect(h, out var w) || IsZoomed(h)) return false;
+            var m = ActiveMonitor();
+            if (w.Left > m.Left || w.Top > m.Top || w.Right < m.Right || w.Bottom < m.Bottom) return false;
+            var name = new System.Text.StringBuilder(64);
+            GetClassName(h, name, name.Capacity);
+            return Array.IndexOf(new[] { "Progman", "WorkerW", "#32769", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow" }, name.ToString()) < 0;
+        }
+
+        /// The part of the screen the window in front draws in, without its frame. The whole screen when the window is small.
+        public static RECT FrontPicture()
+        {
+            var m = ActiveMonitor();
+            var h = GetForegroundWindow();
+            var at = new POINT();
+            if (!GetClientRect(h, out var c) || !ClientToScreen(h, ref at) || c.Bottom < (m.Bottom - m.Top) / 2) return m;
+            return new RECT { Left = at.X, Top = at.Y, Right = at.X + c.Right, Bottom = at.Y + c.Bottom };
+        }
+
+        /// Games show the mouse pointer in menus and hide it during play. This asks Windows, not the game.
+        public static bool PointerShown()
+        {
+            var c = new CURSORINFO { cbSize = Marshal.SizeOf(typeof(CURSORINFO)) };
+            return GetCursorInfo(ref c) && c.flags == CURSOR_SHOWING && c.hCursor != IntPtr.Zero;
         }
 
         public static int FrontProcessId()
