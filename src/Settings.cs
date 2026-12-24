@@ -85,6 +85,7 @@ namespace GameMusicOverlay
         public int Seconds = 3, Size = 100;
         public LookChoice Look = LookChoice.Automatic;
         public bool PopupOnChange = true, Pinned, CheckUpdates = true;
+        public PadUse Pad = PadUse.Forza;
 
         public static Settings Load()
         {
@@ -99,6 +100,7 @@ namespace GameMusicOverlay
                     string k = line.Substring(0, i), v = line.Substring(i + 1);
                     if (k == "Corner" && Enum.TryParse(v, out Corner c) && Enum.IsDefined(typeof(Corner), c)) s.Corner = c;
                     else if (k == "Look" && Enum.TryParse(v, out LookChoice l) && Enum.IsDefined(typeof(LookChoice), l)) s.Look = l;
+                    else if (k == "Controller" && Enum.TryParse(v, out PadUse u) && Enum.IsDefined(typeof(PadUse), u)) s.Pad = u;
                     else if (k == "Size" && int.TryParse(v, out var z)) s.Size = Math.Max(70, Math.Min(130, z));
                     else if (k == "Seconds" && int.TryParse(v, out var n)) s.Seconds = Math.Max(1, Math.Min(10, n));
                     else if (k == "PopupOnChange") s.PopupOnChange = v == "True";
@@ -129,7 +131,7 @@ namespace GameMusicOverlay
             try
             {
                 Directory.CreateDirectory(Folder);
-                var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pinned=" + Pinned };
+                var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pinned=" + Pinned, "Controller=" + Pad };
                 lines.Add("CheckUpdates=" + CheckUpdates);
                 lines.AddRange(Keys.Select(k => $"Key.{k.Key}={k.Value.Mods},{k.Value.Vk}"));
                 lines.AddRange(Spots.Select(p => FormattableString.Invariant($"Spot.{p.Key}={p.Value.X:0.####},{p.Value.Y:0.####}")));
