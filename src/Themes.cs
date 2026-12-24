@@ -40,12 +40,11 @@ namespace GameMusicOverlay
             Card = Look.Card, TintFromArt = true, PopBar = 3, PanBar = 5, BarRadius = 2.5,
         };
 
-        /// For everything outside a game: a black pill at the top center that grows out of the edge of the screen.
+        /// For the big panel outside a game: the same black shape as the pill at the top center, which it grows out of.
         public static readonly Theme Island = new Theme
         {
-            Name = "Island", TopCenter = true, PopWidth = 336, PopArt = 46, PopTitle = 14, PopText = 12.5, PanWidth = 400, PanArt = 92, PanTitle = 18, PanText = 14,
-            Radius = 35, ArtRadius = 12, ButtonRadius = 22, PlayWidth = 54, PlayHeight = 54, PlayRadius = 27, PanPad = 26,
-            Card = Look.B("#FF000000"), PopBar = 3, PanBar = 5, BarRadius = 2.5,
+            Name = "Island", TopCenter = true, PanWidth = 288, PanArt = 50, PanTitle = 14, PanText = 12,
+            Radius = 24, ArtRadius = 11, ButtonRadius = 16, PlayWidth = 38, PlayHeight = 38, PlayRadius = 19, PanPad = 16, PanBar = 4, BarRadius = 2,
         };
 
         /// Slanted and see-through like the lap times, with a rev counter for a progress bar.
@@ -83,7 +82,7 @@ namespace GameMusicOverlay
             var app = FrontApp();
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
-            return Native.FullScreen() || DateTime.UtcNow < CornerUntil ? Standard : Island;
+            return !cfg.Pill || Native.FullScreen() || DateTime.UtcNow < CornerUntil ? Standard : Island;
         }
 
         /// Shows the popup in its corner until then, to see the choice in Settings.

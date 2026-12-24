@@ -47,8 +47,9 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 ## Features
 
 - **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit run past in a loop, and the popup waits until you can read them.
+- **Pill outside games:** a small black pill rests at the top center of the screen, like the Dynamic Island on an iPhone. Point at it for the song and its buttons, scroll on it for the volume, or click the cover for more. It names each new song for a moment. You can turn it off in Settings.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
-- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Other full-screen games get a standard one colored from the album art. Outside a game the popup is a black pill that opens at the top center of the screen, like the Dynamic Island on an iPhone. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
+- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
 

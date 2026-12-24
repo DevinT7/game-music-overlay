@@ -60,16 +60,17 @@ namespace GameMusicOverlay
             return mi.rcMonitor;
         }
 
-        /// Whether the window in front covers its whole screen, as games do. A maximized window or the desktop doesn't count.
+        /// Whether the window in front covers its whole screen, as games do. A maximized window doesn't count,
+        /// and neither do the desktop, the task switcher and the Start menu.
         public static bool FullScreen()
         {
             var h = GetForegroundWindow();
             if (!GetWindowRect(h, out var w) || IsZoomed(h)) return false;
             var m = ActiveMonitor();
             if (w.Left > m.Left || w.Top > m.Top || w.Right < m.Right || w.Bottom < m.Bottom) return false;
-            var name = new System.Text.StringBuilder(32);
+            var name = new System.Text.StringBuilder(64);
             GetClassName(h, name, name.Capacity);
-            return Array.IndexOf(new[] { "Progman", "WorkerW", "#32769" }, name.ToString()) < 0;
+            return Array.IndexOf(new[] { "Progman", "WorkerW", "#32769", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow" }, name.ToString()) < 0;
         }
 
         /// The part of the screen the window in front draws in, without its frame. The whole screen when the window is small.
