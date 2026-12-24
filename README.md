@@ -1,0 +1,60 @@
+# Game Music Overlay
+
+Control your music on Windows without leaving your game. Skip, pause and change the music volume with shortcuts, and see what's playing in a small popup that lets clicks pass through to the game.
+
+It works with the Spotify desktop app and other players that show up in Windows' media controls. There is no Spotify login and nothing to install.
+
+## Download
+
+1. Get the zip from the [latest release](../../releases/latest) and unzip it anywhere.
+2. Double-click `GameMusicOverlay.exe`. It sits next to the clock.
+
+Windows may show a warning the first time because the app isn't signed. It needs .NET Framework 4.8, which is included in Windows 11 and up-to-date Windows 10.
+
+## Shortcuts
+
+| Keys | What it does |
+| --- | --- |
+| `Alt` + `[` | Previous song |
+| `Alt` + `]` | Next song |
+| `Alt` + `\` | Play or pause |
+| `Alt` + `;` | Music quieter |
+| `Alt` + `'` | Music louder |
+| `Alt` + `/` | Open the mouse panel; press again for the small popup |
+
+You can change all of them in Settings. The volume shortcuts change only the music, not the game.
+
+## Features
+
+- **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it.
+- **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
+- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Everything else gets a standard one colored from the album art. You can also pick one look in Settings.
+
+## If you don't see it over a game
+
+Set the game's display mode to Windowed Fullscreen (or Borderless). True exclusive fullscreen hides every normal window. The shortcuts still work.
+
+## Does it touch the game?
+
+No. It is a normal always-on-top window with standard Windows shortcuts. It checks only the name of the app in front, to choose a look, and does not read or change the game. That said, no one can promise how a particular anti-cheat treats any overlay.
+
+## Build it yourself
+
+You need the [.NET SDK](https://dotnet.microsoft.com/download) 8 or later.
+
+```
+cd src
+dotnet build -c Release
+```
+
+The app ends up in `src/bin/Release/net48`.
+
+## Remove it
+
+Turn off "Start when I sign in" in Settings, choose Exit from the icon by the clock, then delete the folder. Settings are kept in `%APPDATA%\GameMusicOverlay`.
+
+## Credits
+
+The Forza and Fortnite looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow) and [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
+
+This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games or Epic Games.
