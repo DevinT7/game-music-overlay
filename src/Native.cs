@@ -31,6 +31,11 @@ namespace GameMusicOverlay
         [StructLayout(LayoutKind.Sequential)]
         public struct POINT { public int X, Y; }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public POINT ptScreenPos; }
+        const int CURSOR_SHOWING = 1;
+        [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO c);
+
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
         public static void DarkTitleBar(IntPtr h)
@@ -48,6 +53,13 @@ namespace GameMusicOverlay
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 1), ref mi);
             return mi.rcMonitor;
+        }
+
+        /// Games show the mouse pointer in menus and hide it during play. This asks Windows, not the game.
+        public static bool PointerShown()
+        {
+            var c = new CURSORINFO { cbSize = Marshal.SizeOf(typeof(CURSORINFO)) };
+            return GetCursorInfo(ref c) && c.flags == CURSOR_SHOWING && c.hCursor != IntPtr.Zero;
         }
 
         public static int FrontProcessId()
