@@ -26,6 +26,19 @@ Windows may show a warning the first time because the app isn't signed. It needs
 
 You can change all of them in Settings. The volume shortcuts change only the music, not the game.
 
+### On a controller
+
+Hold `LB`, then use the right stick. This works with Xbox controllers and others that Windows sees as one.
+
+| Right stick | What it does |
+| --- | --- |
+| Right / left | Next / previous song |
+| Up / down | Music louder / quieter |
+| Click | Play or pause |
+| Click and hold | Open the panel; again for the small popup |
+
+The game sees these buttons too. In Forza Horizon, `LB` is the clutch by default and clicking the right stick sounds the horn. Controller shortcuts work only in Forza Horizon until you pick "All games" in Settings.
+
 ## Features
 
 - **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it.
