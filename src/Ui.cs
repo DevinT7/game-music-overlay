@@ -387,7 +387,8 @@ namespace GameMusicOverlay
         protected abstract double CardTop { get; }
         /// Whether to use the look's place for menus.
         protected virtual bool InMenu => false;
-        protected virtual LobbySpot Spot => LobbySpot.PlayTab;
+        /// Whether a panel covers that place.
+        protected virtual bool BesidePanel => false;
         /// The card is drawn at another size from now on.
         protected virtual void Resized() { }
 
@@ -523,13 +524,11 @@ namespace GameMusicOverlay
             var side = Theme.Fixed ? (int)(Theme.Side * Math.Min(wide, high * 16 / 9)) : (int)(24 * scale.M11);
             var x = OnLeft ? m.Left + side - sides : m.Right - side - w + sides;
             int y;
-            if (InMenu && Spot != LobbySpot.PlayTab)
+            if (InMenu)
             {
-                var beside = Spot == LobbySpot.BesidePanel;
-                x = game.Right - (int)((beside ? Theme.PopPanelRight : Theme.PopTabRight) * tall) - w + sides;
-                y = game.Top + (int)((beside ? Theme.PopPanelTop : Theme.PopTabTop) * tall) - shadow;
+                x = game.Right - (int)((BesidePanel ? Theme.PopPanelRight : Theme.PopMenuRight) * tall) - w + sides;
+                y = game.Top + (int)((BesidePanel ? Theme.PopPanelTop : Theme.PopMenuTop) * tall) - shadow;
             }
-            else if (InMenu) { x = game.Left + (int)(Theme.PopMenuLeft * tall) - sides; y = game.Top + (int)(Theme.PopMenuTop * tall) - shadow; }
             else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
@@ -626,9 +625,9 @@ namespace GameMusicOverlay
         public Toast(Settings cfg) : base(cfg, true)
         {
             // A match can start or end while it's up.
-            menu.Changed += () => { spot = LobbySpot.PlayTab; if (Up && Theme.PopMenuWidth > 0) Place(); };
-            // Often enough that it leaves together with the tab.
-            look.Tick += (s, e) => { if (Up && !Gliding && FindSpot()) Place(true); };
+            menu.Changed += () => { panel = false; if (Up && Theme.PopMenuWidth > 0) Place(); };
+            // Often enough that it makes way while the panel opens.
+            look.Tick += (s, e) => { if (Up && !Gliding && FindPanel()) Place(true); };
             tick.Tick += (s, e) =>
             {
                 if (!Up || ShowingVolume) return;
@@ -650,16 +649,16 @@ namespace GameMusicOverlay
 
         protected override double CardTop => Theme.PopTop;
         protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
-        LobbySpot spot;
-        protected override LobbySpot Spot => spot;
+        bool panel;
+        protected override bool BesidePanel => panel;
 
-        /// Looks what is open in the lobby. True when that has changed. When unclear it stays as it was.
-        bool FindSpot()
+        /// Looks if the panel is open in the lobby. True when that has changed. When unclear it stays as it was.
+        bool FindPanel()
         {
             if (!InMenu || !Theme.IsFortnite(Theme.FrontApp())) return false;
-            var now = Lobby.Find(Native.FrontPicture()) ?? spot;
-            if (now == spot) return false;
-            spot = now;
+            var now = Lobby.PanelOpen(Native.FrontPicture()) ?? panel;
+            if (now == panel) return false;
+            panel = now;
             return true;
         }
         protected override void Resized() { title.Restart(); sub.Restart(); }
@@ -697,7 +696,7 @@ namespace GameMusicOverlay
             AfterPanel = afterPanel; ShowingVolume = false;
             Update(m);
             title.Restart(); sub.Restart();
-            FindSpot();
+            FindPanel();
             Pop(Cfg.Seconds);
             // A long name gets the time it needs to be read.
             Keep(Math.Max(Cfg.Seconds, Math.Max(title.ReadingTime, sub.ReadingTime)));
@@ -712,7 +711,7 @@ namespace GameMusicOverlay
             bar.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
             bar.Fill = Theme.Volume ?? m.Colors.Accent;
             bar.Set(level ?? 0);
-            FindSpot();
+            FindPanel();
             Pop(1.5);
         }
     }
