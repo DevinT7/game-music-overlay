@@ -48,7 +48,7 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 
 - **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit run past in a loop, and the popup waits until you can read them.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
-- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Other full-screen games get a standard one colored from the album art. Outside a game the popup is a black pill that opens at the top center of the screen, like the Dynamic Island on an iPhone. You can also pick one look in Settings. In the Fortnite lobby the popup moves out of the way: between the cards on the Play tab, and next to your profile picture on the others.
+- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Other full-screen games get a standard one colored from the album art. Outside a game the popup is a black pill that opens at the top center of the screen, like the Dynamic Island on an iPhone. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
 
@@ -62,7 +62,7 @@ Set the game's display mode to Windowed Fullscreen (or Borderless). True exclusi
 
 ## Does it touch the game?
 
-No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front, to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a small patch of the screen, like a screenshot, to see which tab is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
+No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front, to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a small patch of the screen, like a screenshot, to see if the panel behind your profile picture is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
 
 ## Build it yourself
 

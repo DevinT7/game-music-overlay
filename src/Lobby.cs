@@ -4,30 +4,23 @@ using System.Drawing.Imaging;
 
 namespace GameMusicOverlay
 {
-    /// Where the popup has room in the Fortnite lobby.
-    enum LobbySpot { PlayTab, OtherTab, BesidePanel }
-
-    /// Tells what is open in the Fortnite lobby by looking at a small patch of the screen, the way a screenshot does.
-    /// The picture isn't kept, and the game isn't touched.
+    /// Tells whether the panel behind the profile picture is open in the Fortnite lobby, by looking at a small patch of
+    /// the screen, the way a screenshot does. The picture isn't kept, and the game isn't touched.
     static class Lobby
     {
-        // In pixels of the 2560 x 1379 lobby this was measured on. It grows with the height of the game's picture.
+        // The Play button, in pixels of the 2560 x 1379 lobby this was measured on. It grows with the height of the game's picture.
         const double Size = 1379;
         static readonly Rectangle Button = new Rectangle(262, 62, 123, 54), Word = new Rectangle(23, 16, 77, 22);
 
-        /// Null when it isn't clear, for example between two tabs.
-        public static LobbySpot? Find(Native.RECT game)
+        /// Null when it isn't clear, for example while a tab opens.
+        public static bool? PanelOpen(Native.RECT game)
         {
             var scale = (game.Bottom - game.Top) / Size;
             if (scale < 0.3) return null;
             try
             {
-                bool? play; bool panel;
                 using (var b = Grab(game.Left + Button.X * scale, game.Top + Button.Y * scale, Button.Width * scale, Button.Height * scale))
-                    play = OnPlayTab(b, new Rectangle((int)(Word.X * scale), (int)(Word.Y * scale), (int)(Word.Width * scale), (int)(Word.Height * scale)), out panel);
-                if (play == true) return LobbySpot.PlayTab;
-                if (panel) return LobbySpot.BesidePanel;
-                return play == false ? LobbySpot.OtherTab : (LobbySpot?)null;
+                    return Dimmed(b, new Rectangle((int)(Word.X * scale), (int)(Word.Y * scale), (int)(Word.Width * scale), (int)(Word.Height * scale)));
             }
             // Windows refuses while the screen is locked or asks for permission.
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is ArgumentException) { return null; }
@@ -40,24 +33,22 @@ namespace GameMusicOverlay
             return b;
         }
 
-        /// The word PLAY is dark on a white button while its tab is open, and white on the background otherwise.
-        /// An open panel dims both, which gives them other colours.
-        public static bool? OnPlayTab(Bitmap button, Rectangle word, out bool dimmed)
+        /// The open panel dims the rest of the lobby. That gives other colours to the word PLAY and its button.
+        /// The word is dark on a white button while its tab is open, and white on the background otherwise.
+        public static bool? Dimmed(Bitmap button, Rectangle word)
         {
             var all = new Rectangle(Point.Empty, button.Size);
-            // Not only the final dark: the word fades in when the tab opens.
             bool Dark(Color c) => c.R < 200 && c.G < 200 && c.B < 200;
             bool White(Color c) => c.R > 241 && c.G > 241 && c.B > 241;
             bool DimButton(Color c) => Near(c, Color.FromArgb(211, 211, 235), 10);
-            bool DimText(Color c) => Near(c, Color.FromArgb(235, 247, 255), 9);
-            dimmed = false;
+            bool DimWord(Color c) => Near(c, Color.FromArgb(235, 247, 255), 9);
             if (Share(button, word, Dark) > 0.3)
             {
-                if (Share(button, all, White) > 0.6) return true;
-                if (Share(button, all, DimButton) > 0.6) return dimmed = true;
+                if (Share(button, all, White) > 0.6) return false;
+                if (Share(button, all, DimButton) > 0.6) return true;
             }
-            if (Share(button, all, White) < 0.3 && Share(button, word, White) > 0.25) return false;
-            if (Share(button, all, DimText) < 0.3 && Share(button, word, DimText) > 0.25) { dimmed = true; return false; }
+            if (Share(button, word, White) > 0.25) return false;
+            if (Share(button, all, DimWord) < 0.3 && Share(button, word, DimWord) > 0.25) return true;
             return null;
         }
 
