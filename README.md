@@ -6,7 +6,7 @@ It works with the Spotify desktop app and other players that show up in Windows'
 
 ## Download
 
-1. Get the zip from the [latest release](../../releases/latest) and unzip it anywhere.
+1. Download [GameMusicOverlay-2.2.0.zip](https://github.com/DevinT7/game-music-overlay/raw/main/download/GameMusicOverlay-2.2.0.zip) and unzip it anywhere.
 2. Double-click `GameMusicOverlay.exe`. It sits next to the clock.
 
 Windows may show a warning the first time because the app isn't signed. It needs .NET Framework 4.8, which is included in Windows 11 and up-to-date Windows 10.
