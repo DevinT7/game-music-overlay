@@ -24,6 +24,9 @@ namespace GameMusicOverlay
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int max);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
@@ -55,6 +58,19 @@ namespace GameMusicOverlay
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 1), ref mi);
             return mi.rcMonitor;
+        }
+
+        /// Whether the window in front covers its whole screen, as games do. A maximized window doesn't count,
+        /// and neither do the desktop, the task switcher and the Start menu.
+        public static bool FullScreen()
+        {
+            var h = GetForegroundWindow();
+            if (!GetWindowRect(h, out var w) || IsZoomed(h)) return false;
+            var m = ActiveMonitor();
+            if (w.Left > m.Left || w.Top > m.Top || w.Right < m.Right || w.Bottom < m.Bottom) return false;
+            var name = new System.Text.StringBuilder(64);
+            GetClassName(h, name, name.Capacity);
+            return Array.IndexOf(new[] { "Progman", "WorkerW", "#32769", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow" }, name.ToString()) < 0;
         }
 
         /// The part of the screen the window in front draws in, without its frame. The whole screen when the window is small.
