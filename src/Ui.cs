@@ -387,6 +387,7 @@ namespace GameMusicOverlay
         protected abstract double CardTop { get; }
         /// Whether to use the look's place for menus.
         protected virtual bool InMenu => false;
+        protected virtual LobbySpot Spot => LobbySpot.PlayTab;
         /// The card is drawn at another size from now on.
         protected virtual void Resized() { }
 
@@ -520,7 +521,13 @@ namespace GameMusicOverlay
             var side = Theme.Fixed ? (int)(Theme.Side * Math.Min(wide, high * 16 / 9)) : (int)(24 * scale.M11);
             var x = OnLeft ? m.Left + side - sides : m.Right - side - w + sides;
             int y;
-            if (InMenu) { x = game.Left + (int)(Theme.PopMenuLeft * tall) - sides; y = game.Top + (int)(Theme.PopMenuTop * tall) - shadow; }
+            if (InMenu && Spot != LobbySpot.PlayTab)
+            {
+                var beside = Spot == LobbySpot.BesidePanel;
+                x = game.Right - (int)((beside ? Theme.PopPanelRight : Theme.PopTabRight) * tall) - w + sides;
+                y = game.Top + (int)((beside ? Theme.PopPanelTop : Theme.PopTabTop) * tall) - shadow;
+            }
+            else if (InMenu) { x = game.Left + (int)(Theme.PopMenuLeft * tall) - sides; y = game.Top + (int)(Theme.PopMenuTop * tall) - shadow; }
             else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
@@ -549,9 +556,9 @@ namespace GameMusicOverlay
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Every) };
         double differs;
         public bool Open { get; private set; } = Native.PointerShown();
-        public event Action Changed;
+        public event Action Changed, Checked;
 
-        public MenuWatch() { timer.Tick += (s, e) => Look(Native.PointerShown()); timer.Start(); }
+        public MenuWatch() { timer.Tick += (s, e) => { Look(Native.PointerShown()); Checked?.Invoke(); }; timer.Start(); }
 
         public void Look(bool pointer)
         {
@@ -577,7 +584,8 @@ namespace GameMusicOverlay
         public Toast(Settings cfg) : base(cfg, true)
         {
             // A match can start or end while it's up.
-            menu.Changed += () => { if (Up && Theme.PopMenuWidth > 0) Place(); };
+            menu.Changed += () => { spot = LobbySpot.PlayTab; if (Up && Theme.PopMenuWidth > 0) Place(); };
+            menu.Checked += () => { if (Up && FindSpot()) Place(); };
             tick.Tick += (s, e) =>
             {
                 if (!Up || ShowingVolume) return;
@@ -599,6 +607,18 @@ namespace GameMusicOverlay
 
         protected override double CardTop => Theme.PopTop;
         protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
+        LobbySpot spot;
+        protected override LobbySpot Spot => spot;
+
+        /// Looks what is open in the lobby. True when that has changed. When unclear it stays as it was.
+        bool FindSpot()
+        {
+            if (!InMenu || !Theme.IsFortnite(Theme.FrontApp())) return false;
+            var now = Lobby.Find(Native.FrontPicture()) ?? spot;
+            if (now == spot) return false;
+            spot = now;
+            return true;
+        }
         protected override void Resized() { title.Restart(); sub.Restart(); }
 
         protected override UIElement Draw()
@@ -634,6 +654,7 @@ namespace GameMusicOverlay
             AfterPanel = afterPanel; ShowingVolume = false;
             Update(m);
             title.Restart(); sub.Restart();
+            FindSpot();
             Pop(Cfg.Seconds);
             // A long name gets the time it needs to be read.
             Keep(Math.Max(Cfg.Seconds, Math.Max(title.ReadingTime, sub.ReadingTime)));
@@ -648,6 +669,7 @@ namespace GameMusicOverlay
             bar.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
             bar.Fill = Theme.Volume ?? m.Colors.Accent;
             bar.Set(level ?? 0);
+            FindSpot();
             Pop(1.5);
         }
     }
