@@ -8,7 +8,7 @@ It works with the Spotify desktop app and other players that show up in Windows'
 
 ## Download
 
-1. Download [GameMusicOverlay-2.2.0.zip](https://github.com/DevinT7/game-music-overlay/raw/main/download/GameMusicOverlay-2.2.0.zip) and unzip it anywhere.
+1. Download [GameMusicOverlay.zip](https://github.com/DevinT7/game-music-overlay/releases/latest/download/GameMusicOverlay.zip) and unzip it anywhere.
 2. Double-click `GameMusicOverlay.exe`. It sits next to the clock.
 
 Windows may show a warning the first time because the app isn't signed. It needs .NET Framework 4.8, which is included in Windows 11 and up-to-date Windows 10.
@@ -33,6 +33,12 @@ You can change all of them in Settings. The volume shortcuts change only the mus
 - **Put them where you like:** drag the mouse panel by any empty part. To move the popup, click the arrows at the bottom right of the panel, then drag it. Each game remembers its own spots.
 - **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Everything else gets a standard one colored from the album art. You can also pick one look in Settings.
 
+## Updates
+
+The app checks GitHub for a new version when it starts and every four hours, and tells you when there is one. Click the message, or the button in Settings, to install it. The app restarts itself and keeps your settings. If the new version doesn't start, the old one is put back.
+
+The check sends nothing about you or your music. To turn it off, switch off "Tell me about new versions" in Settings.
+
 ## If you don't see it over a game
 
 Set the game's display mode to Windowed Fullscreen (or Borderless). True exclusive fullscreen hides every normal window. The shortcuts still work.
@@ -51,6 +57,10 @@ dotnet build -c Release
 ```
 
 The app ends up in `src/bin/Release/net48`.
+
+### Release a new version
+
+Raise `<Version>` in `src/GameMusicOverlay.csproj` in your pull request. Once it is merged into `main`, GitHub builds, tests and publishes that version. Merges that leave the number alone publish nothing.
 
 ## Remove it
 

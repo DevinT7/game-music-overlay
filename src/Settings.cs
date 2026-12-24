@@ -84,7 +84,7 @@ namespace GameMusicOverlay
         public Corner Corner = Corner.TopLeft;
         public int Seconds = 3, Size = 100;
         public LookChoice Look = LookChoice.Automatic;
-        public bool PopupOnChange = true, Pinned;
+        public bool PopupOnChange = true, Pinned, CheckUpdates = true;
 
         public static Settings Load()
         {
@@ -103,6 +103,7 @@ namespace GameMusicOverlay
                     else if (k == "Seconds" && int.TryParse(v, out var n)) s.Seconds = Math.Max(1, Math.Min(10, n));
                     else if (k == "PopupOnChange") s.PopupOnChange = v == "True";
                     else if (k == "Pinned") s.Pinned = v == "True";
+                    else if (k == "CheckUpdates") s.CheckUpdates = v == "True";
                     else if (k.StartsWith("Spot."))
                     {
                         var p = v.Split(',');
@@ -129,6 +130,7 @@ namespace GameMusicOverlay
             {
                 Directory.CreateDirectory(Folder);
                 var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pinned=" + Pinned };
+                lines.Add("CheckUpdates=" + CheckUpdates);
                 lines.AddRange(Keys.Select(k => $"Key.{k.Key}={k.Value.Mods},{k.Value.Vk}"));
                 lines.AddRange(Spots.Select(p => FormattableString.Invariant($"Spot.{p.Key}={p.Value.X:0.####},{p.Value.Y:0.####}")));
                 File.WriteAllLines(FilePath, lines);

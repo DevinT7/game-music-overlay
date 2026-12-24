@@ -727,7 +727,7 @@ namespace GameMusicOverlay
         const string Help = "Click a shortcut, then press the new keys. Esc cancels.";
         Act? capturing;
 
-        public SettingsWindow(Settings cfg, Hotkeys keys, Action preview, Action previewLook)
+        public SettingsWindow(Settings cfg, Hotkeys keys, Updater updater, Action update, Action preview, Action previewLook)
         {
             this.cfg = cfg; this.keys = keys;
             Title = "Game Music Overlay"; Width = 500; SizeToContent = SizeToContent.Height;
@@ -760,7 +760,20 @@ namespace GameMusicOverlay
 
             p.Children.Add(Head("Windows"));
             p.Children.Add(Group(Row("Start when I sign in", Switch("Start when I sign in", Settings.StartWithWindows, v => Settings.StartWithWindows = v))));
-            Content = p;
+
+            p.Children.Add(Head("Updates"));
+            var version = new Button { MinWidth = 116 };
+            void ShowUpdate() { version.Content = updater.Label; version.IsEnabled = !updater.Busy; version.Tag = updater.Available != null ? "on" : null; }
+            version.Click += (s, e) => update();
+            updater.Changed += ShowUpdate;
+            Closed += (s, e) => updater.Changed -= ShowUpdate;
+            ShowUpdate();
+            p.Children.Add(Group(
+                Row("Version " + Updater.Current, version),
+                Row("Tell me about new versions", Switch("Tell me about new versions", cfg.CheckUpdates, v => { cfg.CheckUpdates = v; cfg.Save(); }))));
+            // Scrolls on screens too short for all of it.
+            MaxHeight = SystemParameters.WorkArea.Height;
+            Content = new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => Stop();
             Closed += (s, e) => Stop();
