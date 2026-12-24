@@ -94,7 +94,7 @@ namespace GameMusicOverlay
             keys = new Hotkeys();
             keys.Pressed += Run;
             toast = new Toast(cfg);
-            panel = new Panel(cfg, media, Run, OpenSettings);
+            panel = new Panel(cfg, media, Run, OpenSettings, () => toast.StartMove(media));
             panel.PutAway += () => { if (cfg.Pinned) toast.ShowTrack(media); };
         }
 
