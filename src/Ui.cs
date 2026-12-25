@@ -84,6 +84,13 @@ namespace GameMusicOverlay
     static class Look
     {
         public static Brush B(string hex) { var b = (Brush)new BrushConverter().ConvertFromString(hex); b.Freeze(); return b; }
+        /// Fades from one colour at the top to another at the bottom.
+        public static Brush Down(string top, string bottom)
+        {
+            var b = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(top), (Color)ColorConverter.ConvertFromString(bottom), 90);
+            b.Freeze();
+            return b;
+        }
         public static readonly Brush Card = B("#FF15161A"), Shade = B("#78101114"), Line = B("#24FFFFFF"), Text = B("#FFFFFF"),
             Dim = B("#C4C7CE"), Track = B("#40FFFFFF"), Hover = B("#24FFFFFF"), Art = B("#2A2C33"), Dark = B("#15161A"), Veil = B("#99000000");
         public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Text, Segoe UI");
@@ -168,6 +175,28 @@ namespace GameMusicOverlay
         }
     }
 
+    /// A card with the top right and bottom left corners cut off, a thin outline and a stripe down the left side.
+    class CutCard : FrameworkElement
+    {
+        readonly Theme theme;
+        public CutCard(Theme theme) { this.theme = theme; }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            double w = ActualWidth, h = ActualHeight, c = theme.Cut;
+            if (w < c * 3 || h < c * 3) return;
+            var g = new StreamGeometry();
+            using (var s = g.Open())
+            {
+                s.BeginFigure(new Point(0.5, 0.5), true, true);
+                s.PolyLineTo(new[] { new Point(w - c, 0.5), new Point(w - 0.5, c), new Point(w - 0.5, h - 0.5), new Point(c, h - 0.5), new Point(0.5, h - c) }, true, false);
+            }
+            g.Freeze();
+            d.DrawGeometry(theme.Card, new Pen(theme.Edge, 1), g);
+            d.DrawRectangle(theme.Stripe, null, new Rect(0, 0, 4, h - c));
+        }
+    }
+
     /// Bar showing a 0 to 1 value, in one piece or in segments. Give it Picked and it can be dragged.
     class Bar : FrameworkElement
     {
@@ -178,6 +207,8 @@ namespace GameMusicOverlay
         double value;
         Brush fill = Look.Text;
         public bool Dragging { get; private set; }
+        /// Drawn as a rope hanging between two points, with a marker in this colour. Not when null.
+        public Brush Marker;
         public Brush Fill { set { fill = value; InvalidateVisual(); } }
         public event Action<double> Moving, Picked;
 
@@ -197,6 +228,7 @@ namespace GameMusicOverlay
             double w = ActualWidth, top = (ActualHeight - thickness) / 2, gap = 3;
             if (w <= 0) return;
             d.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, ActualHeight));   // so the whole height can be clicked
+            if (Marker != null) { Rope(d, w, top); return; }
             var one = (w - gap * (segments - 1)) / segments;
             for (int i = 0; i < segments; i++)
             {
@@ -210,6 +242,32 @@ namespace GameMusicOverlay
                 var size = Math.Max(7, thickness * 0.75);
                 d.DrawEllipse(Look.Text, null, new Point(Math.Max(size, Math.Min(w - size, value * w)), ActualHeight / 2), size, size);
             }
+        }
+
+        void Rope(DrawingContext d, double w, double top)
+        {
+            const double end = 5;   // room for the marker at both ends
+            Point At(double v) => new Point(end + v * (w - 2 * end), top + 4 * v * (1 - v) * thickness);
+            void Line(double to, Pen pen)
+            {
+                var g = new StreamGeometry();
+                using (var c = g.Open())
+                {
+                    c.BeginFigure(At(0), false, false);
+                    for (int i = 1; i <= 48; i++) c.LineTo(At(to * i / 48), true, true);
+                }
+                g.Freeze();
+                d.DrawGeometry(null, pen, g);
+            }
+            foreach (var v in new[] { 0.0, 1.0 }) d.DrawRectangle(track, null, new Rect(At(v).X - 1, top - 4, 2, 8));
+            Line(1, new Pen(track, 2));
+            if (value > 0) Line(value, new Pen(fill, 3));
+            // A diamond, bigger under the mouse.
+            var at = At(value);
+            var size = Picked != null && (IsMouseOver || Dragging) ? 9 : Picked != null ? 7 : 5;
+            d.PushTransform(new RotateTransform(45, at.X, at.Y));
+            d.DrawRectangle(Marker, new Pen(Look.Text, 1.5), new Rect(at.X - size / 2.0, at.Y - size / 2.0, size, size));
+            d.Pop();
         }
 
         void Drag(MouseEventArgs e)
@@ -419,13 +477,14 @@ namespace GameMusicOverlay
             var back = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new SkewTransform(t.Slant, 0) };
             backdrop = null; accentLine = null; card = g; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
-            if (t.Slant == 0)
+            if (t.Cut > 0) back.Children.Add(new CutCard(t));
+            else if (t.Slant == 0)
                 back.Children.Add(new Border
                 {
                     Background = Look.Card, CornerRadius = round, CacheMode = new BitmapCache(),
                     Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Direction = 270, Opacity = 0.5 },
                 });
-            back.Children.Add(new Border { Background = t.Card, CornerRadius = round });
+            if (t.Cut == 0) back.Children.Add(new Border { Background = t.Card, CornerRadius = round });
             if (t.TintFromArt)
             {
                 backdrop = new Border { CornerRadius = new CornerRadius(Math.Max(0, t.Radius - 1)), Opacity = 0.55 };
@@ -455,6 +514,8 @@ namespace GameMusicOverlay
             if (Theme.Slant != 0) { a.RenderTransformOrigin = new Point(0.5, 0.5); a.RenderTransform = new SkewTransform(Theme.Slant, 0); }
             return a;
         }
+
+        protected string Titled(string text) => Theme.Capitals ? text.ToUpper() : text;
 
         protected TextBlock Heading(double size)
         {
@@ -684,7 +745,7 @@ namespace GameMusicOverlay
             var t = Theme;
             art = Lean(new ArtView(t.PopArt, t.ArtRadius, true));
             title = new Marquee(Heading(t.PopTitle)); sub = new Marquee(Small(t.PopText));
-            bar = new Bar(t.PopBar, t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0) };
+            bar = new Bar(t.PopBar, t.Hanging ? t.PopBar + 10 : t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0), Marker = t.Hanging ? t.Stripe : null };
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
@@ -697,11 +758,11 @@ namespace GameMusicOverlay
             media = m;
             UseCurrentTheme();
             art.Set(m); Tint(m.Colors);
-            title.Text = m.HasTrack ? m.Title : "No music playing";
+            title.Text = Titled(m.HasTrack ? m.Title : "No music playing");
             sub.Text = m.HasTrack ? m.Artist : "Start a song in Spotify first";
             // How far into the song you are.
             bar.Visibility = m.HasTrack && m.Length.Ticks > 0 ? Visibility.Visible : Visibility.Collapsed;
-            bar.Fill = m.Colors.Accent;
+            bar.Fill = Theme.Progress ?? m.Colors.Accent;
             Progress();
         }
 
@@ -722,7 +783,7 @@ namespace GameMusicOverlay
         {
             Update(m);
             ShowingVolume = true;
-            title.Text = level == null ? "Can't change the volume yet" : "Music volume";
+            title.Text = Titled(level == null ? "Can't change the volume yet" : "Music volume");
             sub.Text = level == null ? "Play a song first" : $"{Math.Round(level.Value * 100)}%";
             bar.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
             bar.Fill = Theme.Volume ?? m.Colors.Accent;
@@ -781,7 +842,7 @@ namespace GameMusicOverlay
             var head = new DockPanel();
             head.Children.Add(corner); head.Children.Add(art); head.Children.Add(text);
 
-            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2) };
+            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2), Marker = t.Hanging ? t.Stripe : null };
             length.HorizontalAlignment = HorizontalAlignment.Right;
             var times = new Grid();
             times.Children.Add(now); times.Children.Add(length);
@@ -837,8 +898,8 @@ namespace GameMusicOverlay
         {
             var accent = media.Colors.Accent;
             Brush main = Theme.Play ?? accent;
-            art.Set(media); Tint(media.Colors); seek.Fill = accent; volume.Fill = Theme.Volume ?? accent;
-            title.Text = media.HasTrack ? media.Title : "No music playing";
+            art.Set(media); Tint(media.Colors); seek.Fill = Theme.Progress ?? accent; volume.Fill = Theme.Volume ?? accent;
+            title.Text = Titled(media.HasTrack ? media.Title : "No music playing");
             artist.Text = media.HasTrack ? media.Artist : "Start a song in Spotify first";
             play.Background = main; playIcon.Fill = Theme.PlayInk;
             playIcon.Data = Geometry.Parse(media.Playing ? Look.Pause : Look.Play);
