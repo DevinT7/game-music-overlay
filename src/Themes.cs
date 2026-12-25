@@ -18,7 +18,6 @@ namespace GameMusicOverlay
         public double Slant;                 // degrees the card leans
         public Brush Card;
         public bool TintFromArt, AccentLine;
-        public bool TopCenter;               // grows out of a small pill there instead of sliding in from the side
         public Brush Play = Look.Text, PlayInk = Look.Dark, Volume = Look.Text;   // null = the song's colour
         public Brush Track = Look.Track;
         public int Segments = 1, Redline;
@@ -38,13 +37,6 @@ namespace GameMusicOverlay
             Name = "Standard", PopWidth = 320, PopArt = 56, PopTitle = 15, PopText = 13, PanWidth = 390, PanArt = 96, PanTitle = 19, PanText = 14,
             Radius = 16, ArtRadius = 10, ButtonRadius = 22, PlayWidth = 54, PlayHeight = 54, PlayRadius = 27, PanPad = 18,
             Card = Look.Card, TintFromArt = true, PopBar = 3, PanBar = 5, BarRadius = 2.5,
-        };
-
-        /// For the big panel outside a game: the same black shape as the pill at the top center, which it grows out of.
-        public static readonly Theme Island = new Theme
-        {
-            Name = "Island", TopCenter = true, PanWidth = 288, PanArt = 50, PanTitle = 14, PanText = 12,
-            Radius = 24, ArtRadius = 11, ButtonRadius = 16, PlayWidth = 38, PlayHeight = 38, PlayRadius = 19, PanPad = 16, PanBar = 4, BarRadius = 2,
         };
 
         /// Slanted and see-through like the lap times, with a rev counter for a progress bar.
@@ -82,8 +74,12 @@ namespace GameMusicOverlay
             var app = FrontApp();
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
-            return !cfg.Pill || Native.FullScreen() || DateTime.UtcNow < CornerUntil ? Standard : Island;
+            return Standard;
         }
+
+        /// No game or other full-screen app is in front, so the pill is used instead of the popup and the panel.
+        public static bool Outside(Settings cfg) =>
+            cfg.Pill && cfg.Look == LookChoice.Automatic && Pick(cfg) == Standard && !Native.FullScreen() && DateTime.UtcNow >= CornerUntil;
 
         /// Shows the popup in its corner until then, to see the choice in Settings.
         public static DateTime CornerUntil;
