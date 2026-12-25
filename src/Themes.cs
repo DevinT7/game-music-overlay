@@ -25,8 +25,7 @@ namespace GameMusicOverlay
         public double PopBar, PanBar, BarRadius;
         public const double PopPad = 12;
         public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
-        // Where it sits, as a share of the screen. Standard uses the corner from Settings instead,
-        // and Island the top center.
+        // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
         public bool Fixed, OnRight;
         public double Side, PopTop, PanTop;
         // The popup's place in the game's menus, and there while a panel is open on the right: the size, the top, and the
