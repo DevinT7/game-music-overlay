@@ -35,8 +35,9 @@ Set the game's display mode to Windowed Fullscreen (or Borderless).
 True exclusive fullscreen hides every normal window. The shortcuts still work.
 
 LOOKS
-It changes to match the game in front: Forza Horizon and Fortnite have their
-own look, everything else gets the standard one. It only checks which app is in
+It changes to match the game in front: Forza Horizon, Fortnite and Marvel's
+Spider-Man Remastered (the Skyline look) have their own, everything else gets
+the standard one. It only checks which app is in
 front and never touches the game. To see or keep one look, pick it under "Look"
 in Settings. "Automatic" goes back to following the game.
 
@@ -51,5 +52,6 @@ Untick "Start when I sign in" in Settings, choose Exit from the icon by the
 clock, then delete this folder. Settings are in %APPDATA%\GameMusicOverlay.
 
 
-The Forza and Fortnite looks use the Barlow Condensed and Archivo fonts
+The Forza, Fortnite and Skyline looks use the Barlow Condensed, Archivo and
+Big Shoulders fonts
 (SIL Open Font License 1.1, https://openfontlicense.org).
