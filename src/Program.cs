@@ -295,7 +295,7 @@ namespace GameMusicOverlay
             {
                 try
                 {
-                    foreach (var look in new[] { LookChoice.Standard, LookChoice.Forza, LookChoice.Fortnite })
+                    foreach (var look in new[] { LookChoice.Standard, LookChoice.Forza, LookChoice.Fortnite, LookChoice.Skyline })
                     {
                         cfg.Look = look;
                         var n = look.ToString().ToLowerInvariant() + "-";

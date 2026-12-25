@@ -84,8 +84,15 @@ namespace GameMusicOverlay
     static class Look
     {
         public static Brush B(string hex) { var b = (Brush)new BrushConverter().ConvertFromString(hex); b.Freeze(); return b; }
+        /// Fades from one colour at the top to another at the bottom.
+        public static Brush Down(string top, string bottom)
+        {
+            var b = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(top), (Color)ColorConverter.ConvertFromString(bottom), 90);
+            b.Freeze();
+            return b;
+        }
         public static readonly Brush Card = B("#FF15161A"), Shade = B("#78101114"), Line = B("#24FFFFFF"), Text = B("#FFFFFF"),
-            Dim = B("#C4C7CE"), Track = B("#40FFFFFF"), Hover = B("#24FFFFFF"), Art = B("#2A2C33"), Dark = B("#15161A"), Veil = B("#99000000");
+            Dim = B("#C4C7CE"), Track = B("#40FFFFFF"), Hover = B("#24FFFFFF"), Art = B("#2A2C33"), Dark = B("#15161A"), Veil = B("#99000000"), Pane = B("#8024163F");
         public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         public const string Play = "M0,0.8 Q0,-0.4 1.1,0.2 L12.2,6.3 Q13.3,7 12.2,7.7 L1.1,13.8 Q0,14.4 0,13.2 Z",
@@ -168,12 +175,39 @@ namespace GameMusicOverlay
         }
     }
 
+    /// A card whose top corners step in, like the upper floors of an old skyscraper.
+    class Tower : FrameworkElement
+    {
+        readonly double step;
+        readonly Brush fill, edge;
+        public Tower(double step, Brush fill, Brush edge = null) { this.step = step; this.fill = fill; this.edge = edge; }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            double w = ActualWidth, h = ActualHeight, s = step;
+            if (w < s * 4 || h < s * 2) return;
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(new Point(0, h), true, true);
+                c.PolyLineTo(new[]
+                {
+                    new Point(0, s * 2), new Point(s, s * 2), new Point(s, s), new Point(s * 2, s), new Point(s * 2, 0),
+                    new Point(w - s * 2, 0), new Point(w - s * 2, s), new Point(w - s, s), new Point(w - s, s * 2), new Point(w, s * 2), new Point(w, h),
+                }, true, false);
+            }
+            g.Freeze();
+            d.DrawGeometry(fill, edge == null ? null : new Pen(edge, 1), g);
+        }
+    }
+
     /// Bar showing a 0 to 1 value, in one piece or in segments. Give it Picked and it can be dragged.
     class Bar : FrameworkElement
     {
         readonly double thickness, radius;
         readonly int segments, redline;
         readonly Brush track;
+        readonly double[] roofs;
         static readonly Brush Red = Look.B("#FF1478");
         double value;
         Brush fill = Look.Text;
@@ -181,9 +215,9 @@ namespace GameMusicOverlay
         public Brush Fill { set { fill = value; InvalidateVisual(); } }
         public event Action<double> Moving, Picked;
 
-        public Bar(double thickness, double height, double radius, Brush track, int segments = 1, int redline = 0)
+        public Bar(double thickness, double height, double radius, Brush track, int segments = 1, int redline = 0, double[] roofs = null)
         {
-            Height = height; this.thickness = thickness; this.radius = radius; this.track = track; this.segments = segments; this.redline = redline;
+            Height = height; this.thickness = thickness; this.radius = radius; this.track = track; this.segments = segments; this.redline = redline; this.roofs = roofs;
             MouseEnter += (s, e) => InvalidateVisual();
             MouseLeave += (s, e) => InvalidateVisual();
             MouseLeftButtonDown += (s, e) => { if (Picked == null) return; Dragging = CaptureMouse(); Drag(e); };
@@ -200,16 +234,27 @@ namespace GameMusicOverlay
             var one = (w - gap * (segments - 1)) / segments;
             for (int i = 0; i < segments; i++)
             {
-                var r = new Rect(i * (one + gap), top, one, thickness);
+                var tall = roofs == null ? thickness : Math.Round(thickness * roofs[i % roofs.Length]);
+                var r = new Rect(i * (one + gap), top + thickness - tall, one, tall);
                 d.DrawRoundedRectangle(i >= segments - redline ? Red : track, null, r, radius, radius);
                 var part = Clamp(value * segments - i) * one;
-                if (part >= 0.5) d.DrawRoundedRectangle(fill, null, new Rect(r.X, top, part, thickness), radius, radius);
+                if (part >= 0.5) d.DrawRoundedRectangle(fill, null, new Rect(r.X, r.Y, part, tall), radius, radius);
+                if (roofs != null && thickness >= 30) Windows(d, r);
             }
             if (Picked != null && (IsMouseOver || Dragging))
             {
-                var size = Math.Max(7, thickness * 0.75);
+                var size = roofs != null ? 9 : Math.Max(7, thickness * 0.75);
                 d.DrawEllipse(Look.Text, null, new Point(Math.Max(size, Math.Min(w - size, value * w)), ActualHeight / 2), size, size);
             }
+        }
+
+        /// Two columns of windows on a building.
+        static void Windows(DrawingContext d, Rect r)
+        {
+            const double size = 3, every = 7;
+            for (var y = r.Y + 5; y + size <= r.Bottom - 3; y += every)
+                foreach (var x in new[] { r.X + r.Width / 3 - size / 2, r.X + r.Width * 2 / 3 - size / 2 })
+                    d.DrawRectangle(Look.Pane, null, new Rect(x, y, size, size));
         }
 
         void Drag(MouseEventArgs e)
@@ -419,13 +464,21 @@ namespace GameMusicOverlay
             var back = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new SkewTransform(t.Slant, 0) };
             backdrop = null; accentLine = null; card = g; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
-            if (t.Slant == 0)
+            if (t.Setback > 0)
+            {
+                back.Children.Add(new Tower(t.Setback, Look.Card)
+                {
+                    CacheMode = new BitmapCache(), Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Direction = 270, Opacity = 0.5 },
+                });
+                back.Children.Add(new Tower(t.Setback, t.Card, Look.Line));
+            }
+            else if (t.Slant == 0)
                 back.Children.Add(new Border
                 {
                     Background = Look.Card, CornerRadius = round, CacheMode = new BitmapCache(),
                     Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Direction = 270, Opacity = 0.5 },
                 });
-            back.Children.Add(new Border { Background = t.Card, CornerRadius = round });
+            if (t.Setback == 0) back.Children.Add(new Border { Background = t.Card, CornerRadius = round });
             if (t.TintFromArt)
             {
                 backdrop = new Border { CornerRadius = new CornerRadius(Math.Max(0, t.Radius - 1)), Opacity = 0.55 };
@@ -684,7 +737,7 @@ namespace GameMusicOverlay
             var t = Theme;
             art = Lean(new ArtView(t.PopArt, t.ArtRadius, true));
             title = new Marquee(Heading(t.PopTitle)); sub = new Marquee(Small(t.PopText));
-            bar = new Bar(t.PopBar, t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0) };
+            bar = new Bar(t.PopBar, t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline, t.Roofs) { Margin = new Thickness(0, 7, 0, 0) };
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
@@ -781,7 +834,7 @@ namespace GameMusicOverlay
             var head = new DockPanel();
             head.Children.Add(corner); head.Children.Add(art); head.Children.Add(text);
 
-            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2) };
+            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline, t.Roofs) { Margin = new Thickness(0, 14, 0, 2) };
             length.HorizontalAlignment = HorizontalAlignment.Right;
             var times = new Grid();
             times.Children.Add(now); times.Children.Add(length);
