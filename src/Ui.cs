@@ -946,7 +946,7 @@ namespace GameMusicOverlay
         const string Help = "Click a shortcut, then press the new keys. Esc cancels.";
         Act? capturing;
 
-        public SettingsWindow(Settings cfg, Hotkeys keys, Updater updater, Action update, Action preview, Action previewLook)
+        public SettingsWindow(Settings cfg, Hotkeys keys, Updater updater, Action update, Action preview, Action previewLook, Action quit)
         {
             this.cfg = cfg; this.keys = keys;
             Title = "Game Music Overlay"; Width = 500; SizeToContent = SizeToContent.Height;
@@ -998,6 +998,16 @@ namespace GameMusicOverlay
             p.Children.Add(Group(
                 Row("Version " + Updater.Current, version),
                 Row("Tell me about new versions", Switch("Tell me about new versions", cfg.CheckUpdates, v => { cfg.CheckUpdates = v; cfg.Save(); }))));
+
+            var close = new Button { MinWidth = 116, Content = "Quit" };
+            close.Click += (s, e) => quit();
+            p.Children.Add(Head("Quit"));
+            p.Children.Add(Group(Row("Close the app completely", close)));
+            p.Children.Add(new TextBlock
+            {
+                Text = "The popup, shortcuts and icon by the clock stop until you open the app again.",
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim,
+            });
             // Scrolls on screens too short for all of it.
             MaxHeight = SystemParameters.WorkArea.Height;
             Content = new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
