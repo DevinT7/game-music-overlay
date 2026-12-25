@@ -24,7 +24,7 @@ Windows may show a warning the first time because the app isn't signed. It needs
 | `Alt` + `'` | Music louder |
 | `Alt` + `/` | Open the mouse panel; press again for the small popup |
 
-You can change all of them in Settings. The volume shortcuts change only the music, not the game.
+You can change all of them in Settings. To close the app completely, click Quit at the bottom of Settings, or choose Exit from the icon by the clock. The volume shortcuts change only the music, not the game.
 
 ### On a controller
 
@@ -82,7 +82,7 @@ Raise `<Version>` in `src/GameMusicOverlay.csproj` in your pull request. Once it
 
 ## Remove it
 
-Turn off "Start when I sign in" in Settings, choose Exit from the icon by the clock, then delete the folder. Settings are kept in `%APPDATA%\GameMusicOverlay`.
+Turn off "Start when I sign in" in Settings, click Quit at the bottom of Settings, then delete the folder. Settings are kept in `%APPDATA%\GameMusicOverlay`.
 
 ## License
 

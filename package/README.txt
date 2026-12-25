@@ -46,9 +46,12 @@ one. Click that message, or the button in Settings, to install it. Nothing is
 installed until you click. To stop the messages, turn off "Tell me about new
 versions" in Settings.
 
+TO CLOSE IT COMPLETELY
+Click Quit at the bottom of Settings, or choose Exit from the icon by the clock.
+
 TO REMOVE IT
-Untick "Start when I sign in" in Settings, choose Exit from the icon by the
-clock, then delete this folder. Settings are in %APPDATA%\GameMusicOverlay.
+Untick "Start when I sign in" in Settings, click Quit at the bottom of Settings,
+then delete this folder. Settings are in %APPDATA%\GameMusicOverlay.
 
 
 The Forza and Fortnite looks use the Barlow Condensed and Archivo fonts
