@@ -206,11 +206,19 @@ namespace GameMusicOverlay
         {
             if (settings == null)
             {
-                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); ShowTrack(); }, OpenPanel);
+                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); ShowTrack(); }, OpenPanel, Quit);
                 settings.Closed += (s, e) => settings = null;
                 settings.Show();
             }
             settings.Activate();
+        }
+
+        /// Closes everything, including the icon by the clock and the shortcuts.
+        void Quit()
+        {
+            if (tray != null) tray.Visible = false;
+            keys.Clear();
+            Shutdown();
         }
 
         void OnMedia(bool newSong)
@@ -272,7 +280,7 @@ namespace GameMusicOverlay
             menu.Items.Add("Settings", null, (s, e) => OpenSettings());
             var update = menu.Items.Add("Check for updates", null, (s, e) => RunUpdate());
             menu.Opening += (s, e) => { update.Text = updater.Available == null ? "Check for updates" : "Update to " + updater.Available; update.Enabled = !updater.Busy; };
-            menu.Items.Add("Exit", null, (s, e) => { tray.Visible = false; keys.Clear(); Shutdown(); });
+            menu.Items.Add("Exit", null, (s, e) => Quit());
             tray = new Forms.NotifyIcon
             {
                 Icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(App).Assembly.Location),
