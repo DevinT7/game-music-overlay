@@ -25,7 +25,7 @@ namespace GameMusicOverlay
         public double PopBar, PanBar, BarRadius;
         public double Cut;                   // size of the corners cut off at the top right and bottom left, with a thin outline
         public Brush Edge, Stripe;           // that outline, and the stripe down the left side
-        public bool Hanging, Capitals;       // the progress bar hangs like a rope; titles are in capitals
+        public bool Blocks, Capitals;        // the progress bar is made of slanted blocks; titles are in capitals
         public Brush Progress;               // null = the song's colour
         public const double PopPad = 12;
         public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
@@ -70,8 +70,8 @@ namespace GameMusicOverlay
         };
 
         /// For Marvel's Spider-Man Remastered: dark see-through glass with thin bright lines, in the high-tech style of its
-        /// display but with a layout of its own. The progress bar is a rope that hangs between two points, with a marker
-        /// swinging along it. Sits at the bottom left, away from the health bar and objectives above, the gadgets at the
+        /// display but with a layout of its own. The progress bar is a row of slanted blocks, with the current
+        /// one in red. Sits at the bottom left, away from the health bar and objectives above, the gadgets at the
         /// top right, the map at the bottom right and the subtitles in the middle.
         public static readonly Theme Swing = new Theme
         {
@@ -80,7 +80,7 @@ namespace GameMusicOverlay
             Radius = 0, ArtRadius = 0, ButtonRadius = 0, PlayWidth = 100, PlayHeight = 60, PlayRadius = 0, PanPad = 28,
             Card = Look.Down("#EB0B1424", "#E30E3444"), Cut = 20, Edge = Look.B("#8C63D3E6"), Stripe = Look.B("#E02945"),
             Play = Look.B("#D9233F"), PlayInk = Look.Text, Volume = Look.B("#63D3E6"), Progress = Look.B("#63D3E6"),
-            Track = Look.B("#4D8FC4D6"), Hanging = true, PopBar = 13, PanBar = 28,
+            Track = Look.B("#4D8FC4D6"), Blocks = true, Segments = 20, PopBar = 9, PanBar = 14,
             Fixed = true, Side = 0.028, PopTop = 0.82, PanTop = 0.34,
         };
 

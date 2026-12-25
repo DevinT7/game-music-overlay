@@ -207,7 +207,7 @@ namespace GameMusicOverlay
         double value;
         Brush fill = Look.Text;
         public bool Dragging { get; private set; }
-        /// Drawn as a rope hanging between two points, with a marker in this colour. Not when null.
+        /// Drawn as slanted blocks, with the current one in this colour. Not when null.
         public Brush Marker;
         public Brush Fill { set { fill = value; InvalidateVisual(); } }
         public event Action<double> Moving, Picked;
@@ -228,7 +228,7 @@ namespace GameMusicOverlay
             double w = ActualWidth, top = (ActualHeight - thickness) / 2, gap = 3;
             if (w <= 0) return;
             d.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, ActualHeight));   // so the whole height can be clicked
-            if (Marker != null) { Rope(d, w, top); return; }
+            if (Marker != null) { Blocks(d, w); return; }
             var one = (w - gap * (segments - 1)) / segments;
             for (int i = 0; i < segments; i++)
             {
@@ -244,30 +244,25 @@ namespace GameMusicOverlay
             }
         }
 
-        void Rope(DrawingContext d, double w, double top)
+        /// Fills one whole block at a time. The one the song is in has the marker's colour, and grows under the mouse.
+        void Blocks(DrawingContext d, double w)
         {
-            const double end = 5;   // room for the marker at both ends
-            Point At(double v) => new Point(end + v * (w - 2 * end), top + 4 * v * (1 - v) * thickness);
-            void Line(double to, Pen pen)
+            const double gap = 4;
+            double lean = thickness / 2, step = (w - lean + gap) / segments, wide = step - gap, middle = ActualHeight / 2;
+            var current = Math.Min(segments - 1, (int)(value * segments));
+            for (int i = 0; i < segments; i++)
             {
+                var tall = i == current && Picked != null && (IsMouseOver || Dragging) ? thickness + 6 : thickness;
+                double x = i * step, top = middle - tall / 2, bottom = middle + tall / 2;
                 var g = new StreamGeometry();
                 using (var c = g.Open())
                 {
-                    c.BeginFigure(At(0), false, false);
-                    for (int i = 1; i <= 48; i++) c.LineTo(At(to * i / 48), true, true);
+                    c.BeginFigure(new Point(x + lean, top), true, true);
+                    c.PolyLineTo(new[] { new Point(x + lean + wide, top), new Point(x + wide, bottom), new Point(x, bottom) }, false, false);
                 }
                 g.Freeze();
-                d.DrawGeometry(null, pen, g);
+                d.DrawGeometry(i < current ? fill : i == current ? Marker : track, null, g);
             }
-            foreach (var v in new[] { 0.0, 1.0 }) d.DrawRectangle(track, null, new Rect(At(v).X - 1, top - 4, 2, 8));
-            Line(1, new Pen(track, 2));
-            if (value > 0) Line(value, new Pen(fill, 3));
-            // A diamond, bigger under the mouse.
-            var at = At(value);
-            var size = Picked != null && (IsMouseOver || Dragging) ? 9 : Picked != null ? 7 : 5;
-            d.PushTransform(new RotateTransform(45, at.X, at.Y));
-            d.DrawRectangle(Marker, new Pen(Look.Text, 1.5), new Rect(at.X - size / 2.0, at.Y - size / 2.0, size, size));
-            d.Pop();
         }
 
         void Drag(MouseEventArgs e)
@@ -745,7 +740,7 @@ namespace GameMusicOverlay
             var t = Theme;
             art = Lean(new ArtView(t.PopArt, t.ArtRadius, true));
             title = new Marquee(Heading(t.PopTitle)); sub = new Marquee(Small(t.PopText));
-            bar = new Bar(t.PopBar, t.Hanging ? t.PopBar + 10 : t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0), Marker = t.Hanging ? t.Stripe : null };
+            bar = new Bar(t.PopBar, t.Blocks ? t.PopBar + 8 : t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0), Marker = t.Blocks ? t.Stripe : null };
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
@@ -842,7 +837,7 @@ namespace GameMusicOverlay
             var head = new DockPanel();
             head.Children.Add(corner); head.Children.Add(art); head.Children.Add(text);
 
-            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2), Marker = t.Hanging ? t.Stripe : null };
+            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2), Marker = t.Blocks ? t.Stripe : null };
             length.HorizontalAlignment = HorizontalAlignment.Right;
             var times = new Grid();
             times.Children.Add(now); times.Children.Add(length);
