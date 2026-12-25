@@ -385,6 +385,8 @@ namespace GameMusicOverlay
         /// Draws the window's contents in the current look.
         protected abstract UIElement Draw();
         protected abstract double CardTop { get; }
+        /// The height of the screen at which a game look has its drawn size.
+        protected virtual double FullSize => 810;
         /// Whether to use the look's place for menus.
         protected virtual bool InMenu => false;
         /// Whether a panel covers that place.
@@ -564,7 +566,7 @@ namespace GameMusicOverlay
             var scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
             int high = m.Bottom - m.Top, wide = m.Right - m.Left;
             // Game looks grow with the screen, like the game's own display.
-            var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / 810) : 1);
+            var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / FullSize) : 1);
             // Menus belong to the game's own picture, which is smaller than the screen when the game isn't full screen.
             var game = InMenu ? Native.FrontPicture() : m;
             var tall = game.Bottom - game.Top;
@@ -716,6 +718,7 @@ namespace GameMusicOverlay
         /// Outside games the pill takes its place.
         protected override Theme Choose() { var t = Theme.Pick(Cfg); return t == Theme.Island ? Theme.Standard : t; }
         protected override double CardTop => Theme.PopTop;
+        protected override double FullSize => 1080;   // smaller than the panel, because it shows up by itself
         protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
         bool panel;
         protected override bool BesidePanel => panel;
