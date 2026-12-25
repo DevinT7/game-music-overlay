@@ -662,7 +662,7 @@ namespace GameMusicOverlay
         void Progress() { if (media.Length.Ticks > 0) bar.Set((double)media.Position.Ticks / media.Length.Ticks); }
 
         protected override double CardTop => Theme.PopTop;
-        protected override double FullSize => 1080;   // smaller than the panel, because it shows up by itself
+        protected override double FullSize => Theme.PopFull;
         protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
         bool panel;
         protected override bool BesidePanel => panel;

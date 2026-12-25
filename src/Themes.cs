@@ -13,6 +13,7 @@ namespace GameMusicOverlay
         public string Name;
         public FontFamily TitleFont = Look.Font, TextFont = Look.Font;
         public bool OwnBold;                 // the title font file is already bold
+        public double PopFull = 810;   // height of the screen at which the popup has its drawn size
         public double PopWidth, PopArt, PopTitle, PopText, PanWidth, PanArt, PanTitle, PanText;
         public double Radius, ArtRadius, ButtonRadius, PlayWidth, PlayHeight, PlayRadius, PanPad;
         public double Slant;                 // degrees the card leans
@@ -58,7 +59,7 @@ namespace GameMusicOverlay
         public static readonly Theme Fortnite = new Theme
         {
             Name = "Fortnite", TitleFont = Fonts.Get("GMO Royale Title"), TextFont = Fonts.Get("GMO Royale Text"), OwnBold = true,
-            PopWidth = 392, PopArt = 72, PopTitle = 21, PopText = 16, PanWidth = 520, PanArt = 128, PanTitle = 30, PanText = 19,
+            PopFull = 1080, PopWidth = 392, PopArt = 72, PopTitle = 21, PopText = 16, PanWidth = 520, PanArt = 128, PanTitle = 30, PanText = 19,
             Radius = 14, ArtRadius = 10, ButtonRadius = 12, PlayWidth = 104, PlayHeight = 76, PlayRadius = 12, PanPad = 26,
             Card = Look.B("#FF171340"), Play = Look.B("#F3F52F"), PlayInk = Look.B("#15132E"), Volume = Look.B("#F3F52F"),
             Track = Look.B("#618264FF"), Segments = 10, PopBar = 9, PanBar = 14, BarRadius = 1,
