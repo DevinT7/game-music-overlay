@@ -112,6 +112,13 @@ namespace GameMusicOverlay
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
         };
 
+        /// A button for something that is on or off, like shuffle. Dim when the player doesn't offer it.
+        public static void Switch(Border button, Path icon, bool on, bool can, Brush main, Brush ink)
+        {
+            button.Background = on ? main : Brushes.Transparent; icon.Fill = on ? ink : Text;
+            button.IsEnabled = can; button.Opacity = can ? 1 : 0.35;
+        }
+
         /// Button that lights up under the mouse and dips when pressed.
         public static Border Button(UIElement content, double width, double height, double radius, string tip, Action click)
         {
@@ -362,7 +369,7 @@ namespace GameMusicOverlay
         readonly ScaleTransform zoom = new ScaleTransform(1, 1);
         Border backdrop;
         Border accentLine;
-        FrameworkElement card, behind, front;
+        FrameworkElement card;
         double cardWidth;
         bool fading;
         const double Shadow = 22;
@@ -385,6 +392,8 @@ namespace GameMusicOverlay
         /// Draws the window's contents in the current look.
         protected abstract UIElement Draw();
         protected abstract double CardTop { get; }
+        /// The height of the screen at which a game look has its drawn size.
+        protected virtual double FullSize => 810;
         /// Whether to use the look's place for menus.
         protected virtual bool InMenu => false;
         /// Whether a panel covers that place.
@@ -392,12 +401,10 @@ namespace GameMusicOverlay
         /// The card is drawn at another size from now on.
         protected virtual void Resized() { }
 
-        protected virtual Theme Choose() => Theme.Pick(Cfg);
-
         /// Switches to the look for the game in front. Call before filling in the song.
         protected void UseCurrentTheme()
         {
-            var t = Choose();
+            var t = Theme.Pick(Cfg);
             if (t == Theme) return;
             Theme = t;
             Content = Draw();
@@ -410,14 +417,7 @@ namespace GameMusicOverlay
             var round = new CornerRadius(t.Radius);
             var g = new Grid { Width = width, Margin = new Thickness(Sides, Shadow, Sides, Shadow), RenderTransform = slide, LayoutTransform = zoom };
             var back = new Grid { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new SkewTransform(t.Slant, 0) };
-            backdrop = null; accentLine = null; card = g; behind = back; cardWidth = width;
-            if (t.TopCenter)
-            {
-                back.Children.Add(new Blob(t.Radius));
-                g.Children.Add(back);
-                g.Children.Add(front = new Border { Padding = padding, Child = content });
-                return g;
-            }
+            backdrop = null; accentLine = null; card = g; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
             if (t.Slant == 0)
                 back.Children.Add(new Border
@@ -491,8 +491,7 @@ namespace GameMusicOverlay
         {
             if (!IsVisible) Show();
             Place(Up);
-            if ((!Shown || fading) && Theme.TopCenter) Grow();
-            else if (!Shown || fading)
+            if (!Shown || fading)
             {
                 BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)));
                 slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(OnLeft ? -16 : 16, 0, TimeSpan.FromMilliseconds(260))
@@ -500,54 +499,6 @@ namespace GameMusicOverlay
             }
             Shown = true; fading = false;
             Keep(seconds);
-        }
-
-        const double PillWidth = 80, PillHeight = 24;
-
-        static DoubleAnimation Move(double to, int ms, IEasingFunction ease = null, int wait = 0) =>
-            new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease, BeginTime = TimeSpan.FromMilliseconds(wait) };
-
-        /// A small pill drops in at the top of the screen and springs open to the whole card.
-        void Grow()
-        {
-            var spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 };
-            var back = behind;
-            BeginAnimation(OpacityProperty, Move(1, 100));
-            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-12, 0, TimeSpan.FromMilliseconds(300)) { EasingFunction = spring });
-            back.VerticalAlignment = VerticalAlignment.Top;
-            var wide = Move(card.Width, 420, spring);
-            wide.From = PillWidth;
-            var tall = Move(card.ActualHeight, 420, spring);
-            tall.From = PillHeight;
-            // From then on it follows the card's size by itself.
-            tall.Completed += (s, e) => { if (!fading) Release(back); };
-            back.BeginAnimation(WidthProperty, wide);
-            back.BeginAnimation(HeightProperty, tall);
-            var show = Move(1, 200, null, 140);
-            show.From = 0;
-            front.Opacity = 0;
-            front.BeginAnimation(OpacityProperty, show);
-        }
-
-        static void Release(FrameworkElement back)
-        {
-            back.BeginAnimation(WidthProperty, null); back.BeginAnimation(HeightProperty, null);
-            back.VerticalAlignment = VerticalAlignment.Stretch;
-        }
-
-        /// Back into the small pill.
-        void Shrink()
-        {
-            var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
-            double w = behind.ActualWidth, h = behind.ActualHeight;
-            behind.VerticalAlignment = VerticalAlignment.Top;
-            var wide = Move(PillWidth, 260, ease);
-            wide.From = w;
-            var tall = Move(PillHeight, 260, ease);
-            tall.From = h;
-            behind.BeginAnimation(WidthProperty, wide);
-            behind.BeginAnimation(HeightProperty, tall);
-            front.BeginAnimation(OpacityProperty, Move(0, 110));
         }
 
         protected void Keep(double seconds)
@@ -564,7 +515,7 @@ namespace GameMusicOverlay
             var scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
             int high = m.Bottom - m.Top, wide = m.Right - m.Left;
             // Game looks grow with the screen, like the game's own display.
-            var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / 810) : 1);
+            var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / FullSize) : 1);
             // Menus belong to the game's own picture, which is smaller than the screen when the game isn't full screen.
             var game = InMenu ? Native.FrontPicture() : m;
             var tall = game.Bottom - game.Top;
@@ -592,7 +543,6 @@ namespace GameMusicOverlay
                 x = game.Right - (int)((BesidePanel ? Theme.PopPanelRight : Theme.PopMenuRight) * tall) - w + sides;
                 y = game.Top + (int)((BesidePanel ? Theme.PopPanelTop : Theme.PopMenuTop) * tall) - shadow;
             }
-            else if (Theme.TopCenter) { x = m.Left + (wide - w) / 2; y = m.Top + (int)(4 * scale.M22) - shadow; }
             else if (Theme.Fixed) y = m.Top + (int)(CardTop * high) - shadow;
             else if (Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.TopRight) y = m.Top + side - shadow;
             else y = m.Bottom - side - h + shadow;
@@ -645,9 +595,7 @@ namespace GameMusicOverlay
             hideTimer.Stop();
             if (!Shown || fading) return;
             fading = true;
-            var island = Theme.TopCenter;
-            if (island) Shrink();
-            var a = island ? Move(0, 120, null, 200) : new DoubleAnimation(0, TimeSpan.FromMilliseconds(260));
+            var a = new DoubleAnimation(0, TimeSpan.FromMilliseconds(260));
             // Fully hidden afterwards, so it costs the game nothing between popups.
             a.Completed += (s, e) => { if (!fading) return; fading = false; Shown = false; StopGlide(); Hide(); };
             BeginAnimation(OpacityProperty, a);
@@ -656,6 +604,7 @@ namespace GameMusicOverlay
 
     /// Tells a game's menus from play by the mouse pointer: it stays visible in menus and is hidden during play.
     /// Opening the map or inventory shows it for a few seconds too, so it has to stay a while to count.
+    /// Other apps hide it as well, for example while you type, so it only looks while the game is in front.
     class MenuWatch
     {
         const double Every = 0.5, OpenAfter = 4, ClosedAfter = 1;
@@ -664,7 +613,7 @@ namespace GameMusicOverlay
         public bool Open { get; private set; } = Native.PointerShown();
         public event Action Changed;
 
-        public MenuWatch() { timer.Tick += (s, e) => Look(Native.PointerShown()); timer.Start(); }
+        public MenuWatch() { timer.Tick += (s, e) => { if (Theme.IsFortnite(Theme.FrontApp())) Look(Native.PointerShown()); }; timer.Start(); }
 
         public void Look(bool pointer)
         {
@@ -698,7 +647,7 @@ namespace GameMusicOverlay
             {
                 if (!Up || ShowingVolume) return;
                 // While pinned it can outlast a switch to another game, so look again which one is in front.
-                if (Cfg.Pinned) { if (Choose() != Theme) Update(media); Place(); }
+                if (Cfg.Pinned) { if (Theme.Pick(Cfg) != Theme) Update(media); Place(); }
                 Progress();
             };
             IsVisibleChanged += (s, e) => { tick.IsEnabled = look.IsEnabled = IsVisible; };
@@ -713,18 +662,17 @@ namespace GameMusicOverlay
 
         void Progress() { if (media.Length.Ticks > 0) bar.Set((double)media.Position.Ticks / media.Length.Ticks); }
 
-        /// Outside games the pill takes its place.
-        protected override Theme Choose() { var t = Theme.Pick(Cfg); return t == Theme.Island ? Theme.Standard : t; }
         protected override double CardTop => Theme.PopTop;
+        protected override double FullSize => Theme.PopFull;
         protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
         bool panel;
         protected override bool BesidePanel => panel;
 
-        /// Looks if the panel is open in the lobby. True when that has changed. When unclear it stays as it was.
+        /// Looks if the panel is open in the lobby. True when that has changed.
         bool FindPanel()
         {
             if (!InMenu || !Theme.IsFortnite(Theme.FrontApp())) return false;
-            var now = Lobby.PanelOpen(Native.FrontPicture()) ?? panel;
+            var now = Lobby.PanelOpen(Native.FrontPicture());
             if (now == panel) return false;
             panel = now;
             return true;
@@ -798,15 +746,12 @@ namespace GameMusicOverlay
         Bar seek, volume;
         Path playIcon, shuffleIcon, repeatIcon, speakerIcon;
         Border play, shuffle, repeat;
-        float level, beforeMute = 0.5f;
 
         public Panel(Settings cfg, Media media, Action<Act> run, Action openSettings) : base(cfg, false)
         {
             this.media = media; this.run = run; this.openSettings = openSettings;
             tick.Tick += (s, e) => Tick();
             PreviewMouseMove += (s, e) => { if (Shown) Keep(Idle); };
-            // Outside a game it goes away with the mouse, like the pill it came from.
-            MouseLeave += (s, e) => { if (Up && Theme.TopCenter) Keep(0.6); };
             // Scrolling anywhere on the panel changes the volume.
             PreviewMouseWheel += (s, e) => { e.Handled = true; if (Shown) Keep(Idle); run(e.Delta > 0 ? Act.VolumeUp : Act.VolumeDown); };
             IsVisibleChanged += (s, e) => { if (IsVisible) tick.Start(); else tick.Stop(); };
@@ -858,7 +803,7 @@ namespace GameMusicOverlay
             var speaker = Look.Button(speakerIcon, 32 * k, 32 * k, t.ButtonRadius, "Mute the music", Mute);
             speaker.Margin = new Thickness(-6, 0, 8, 0);
             volume = new Bar(4 * k, 20, 2 * k, t.Track);
-            percent.Width = Math.Max(36, 40 * k); percent.TextAlignment = TextAlignment.Right;
+            percent.Width = 40 * k; percent.TextAlignment = TextAlignment.Right;
             DockPanel.SetDock(percent, Dock.Right);
             var foot = new DockPanel();
             foot.Children.Add(speaker); foot.Children.Add(percent); foot.Children.Add(volume);
@@ -874,12 +819,12 @@ namespace GameMusicOverlay
             return Card(all, t.PanWidth, new Thickness(side, t.PanPad, side, t.PanPad - 4));
         }
 
-        static async void Try(string what, System.Threading.Tasks.Task work)
+        public static async void Try(string what, System.Threading.Tasks.Task work)
         {
             try { await work; } catch (Exception e) { Log.Write(what, e); }
         }
 
-        static string Time(TimeSpan t) => $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+        public static string Time(TimeSpan t) => $"{(int)t.TotalMinutes}:{t.Seconds:00}";
 
         void Tick()
         {
@@ -898,30 +843,19 @@ namespace GameMusicOverlay
             play.Background = main; playIcon.Fill = Theme.PlayInk;
             playIcon.Data = Geometry.Parse(media.Playing ? Look.Pause : Look.Play);
             playIcon.Margin = new Thickness(media.Playing ? 0 : 3, 0, 0, 0);
-            void Switch(Border b, Path icon, bool on, bool can)
-            {
-                b.Background = on ? main : Brushes.Transparent; icon.Fill = on ? Theme.PlayInk : Look.Text;
-                b.IsEnabled = can; b.Opacity = can ? 1 : 0.35;
-            }
-            Switch(shuffle, shuffleIcon, media.Shuffle, media.CanShuffle);
-            Switch(repeat, repeatIcon, media.Repeat, media.CanRepeat);
+            Look.Switch(shuffle, shuffleIcon, media.Shuffle, media.CanShuffle, main, Theme.PlayInk);
+            Look.Switch(repeat, repeatIcon, media.Repeat, media.CanRepeat, main, Theme.PlayInk);
             seek.IsHitTestVisible = media.CanSeek;
             Tick();
         }
 
-        void Mute()
-        {
-            var target = level > 0 ? 0 : beforeMute;
-            if (level > 0) beforeMute = level;
-            SetVolume(AppVolume.Change(media.ProcessName, _ => target));
-        }
+        void Mute() => SetVolume(AppVolume.Mute(media.ProcessName));
 
         public void SetVolume(float? v) { volume.Set(v ?? 0); ShowLevel(v); }
 
         void ShowLevel(float? v)
         {
-            level = v ?? 0;
-            percent.Text = v == null ? "" : $"{Math.Round(level * 100)}%";
+            percent.Text = v == null ? "" : $"{Math.Round(v.Value * 100)}%";
             speakerIcon.Data = Geometry.Parse(v == 0 ? Look.Muted : Look.Speaker);
             speakerIcon.Fill = Look.Dim;
         }

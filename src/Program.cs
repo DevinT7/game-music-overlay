@@ -177,8 +177,8 @@ namespace GameMusicOverlay
             keys.Pressed += Run;
             toast = new Toast(cfg);
             panel = new Panel(cfg, media, Run, OpenSettings);
-            island = new Island(cfg, media, Run, OpenPanel, () => panel.Up);
-            panel.PutAway += () => { if (cfg.Pinned && !island.Outside) toast.ShowTrack(media); island.TakeOver(); };
+            island = new Island(cfg, media, Run, OpenSettings, () => panel.Up);
+            panel.PutAway += () => { if (cfg.Pinned && !island.Outside) toast.ShowTrack(media); island.Check(); };
             island.FrontChanged += () =>
             {
                 if (island.Outside) toast.FadeOut();
@@ -186,7 +186,14 @@ namespace GameMusicOverlay
             };
         }
 
-        void OpenPanel() { if (panel != null && !panel.Up) { toast.FadeOut(); panel.Open(); island.Check(); } }
+        /// All the controls: the opened pill or the big panel, whichever fits what is in front.
+        void OpenPanel()
+        {
+            if (panel == null) return;
+            toast.FadeOut();
+            island.Check();
+            if (island.Outside) { panel.FadeOut(); island.Open(); } else { panel.Open(); island.Check(); }
+        }
 
         /// The song in the pill or the popup, whichever fits what is in front.
         void ShowTrack(bool afterPanel = false)
@@ -199,7 +206,7 @@ namespace GameMusicOverlay
         {
             if (settings == null)
             {
-                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); ShowTrack(); }, () => { toast.FadeOut(); panel.Open(); });
+                settings = new SettingsWindow(cfg, keys, updater, RunUpdate, () => { panel.FadeOut(); ShowTrack(); }, OpenPanel);
                 settings.Closed += (s, e) => settings = null;
                 settings.Show();
             }
@@ -222,8 +229,9 @@ namespace GameMusicOverlay
                 {
                     // Big panel first, the small popup on a second press, and a third puts it away.
                     // A pinned popup stays, so there the key just switches between the two.
-                    // Outside a game the panel just goes back into the pill.
-                    if (panel.Up) { panel.FadeOut(); if (!island.Outside) toast.ShowTrack(media, true); }
+                    // Outside a game it opens and closes the pill.
+                    if (island.Opened) island.Close();
+                    else if (panel.Up) { panel.FadeOut(); if (!island.Outside) toast.ShowTrack(media, true); }
                     else if (toast.Up && toast.AfterPanel && !cfg.Pinned) toast.FadeOut();
                     else OpenPanel();
                     return;
