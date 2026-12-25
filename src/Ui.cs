@@ -656,6 +656,7 @@ namespace GameMusicOverlay
 
     /// Tells a game's menus from play by the mouse pointer: it stays visible in menus and is hidden during play.
     /// Opening the map or inventory shows it for a few seconds too, so it has to stay a while to count.
+    /// Other apps hide it as well, for example while you type, so it only looks while the game is in front.
     class MenuWatch
     {
         const double Every = 0.5, OpenAfter = 4, ClosedAfter = 1;
@@ -664,7 +665,7 @@ namespace GameMusicOverlay
         public bool Open { get; private set; } = Native.PointerShown();
         public event Action Changed;
 
-        public MenuWatch() { timer.Tick += (s, e) => Look(Native.PointerShown()); timer.Start(); }
+        public MenuWatch() { timer.Tick += (s, e) => { if (Theme.IsFortnite(Theme.FrontApp())) Look(Native.PointerShown()); }; timer.Start(); }
 
         public void Look(bool pointer)
         {
@@ -720,11 +721,11 @@ namespace GameMusicOverlay
         bool panel;
         protected override bool BesidePanel => panel;
 
-        /// Looks if the panel is open in the lobby. True when that has changed. When unclear it stays as it was.
+        /// Looks if the panel is open in the lobby. True when that has changed.
         bool FindPanel()
         {
             if (!InMenu || !Theme.IsFortnite(Theme.FrontApp())) return false;
-            var now = Lobby.PanelOpen(Native.FrontPicture()) ?? panel;
+            var now = Lobby.PanelOpen(Native.FrontPicture());
             if (now == panel) return false;
             panel = now;
             return true;
