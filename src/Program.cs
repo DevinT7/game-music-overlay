@@ -176,7 +176,7 @@ namespace GameMusicOverlay
             keys = new Hotkeys();
             keys.Pressed += Run;
             toast = new Toast(cfg);
-            panel = new Panel(cfg, media, Run, OpenSettings);
+            panel = new Panel(cfg, media, Run, OpenSettings, () => toast.StartMove(media));
             island = new Island(cfg, media, Run, OpenSettings, () => panel.Up);
             panel.PutAway += () => { if (cfg.Pinned && !island.Outside) toast.ShowTrack(media); island.Check(); };
             island.FrontChanged += () =>
@@ -310,6 +310,7 @@ namespace GameMusicOverlay
                         media.Fake("A sample song with quite a long title that is cut", "Sample Artist", bmp, true);
                         toast.ShowTrack(media); await Save(toast, folder, n + "popup");
                         toast.ShowVolume(media, 0.65f); await Save(toast, folder, n + "volume");
+                        toast.StartMove(media); await Save(toast, folder, n + "move"); toast.FadeOut();
                         panel.Open(); panel.SetVolume(0.65f); await Save(panel, folder, n + "panel");
                         media.Fake("Paused song", "Sample Artist", bmp, false); toast.ShowTrack(media); await Save(toast, folder, n + "paused");
                     }

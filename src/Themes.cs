@@ -91,7 +91,11 @@ namespace GameMusicOverlay
             if (cfg.Look == LookChoice.Fortnite) return Fortnite;
             if (cfg.Look == LookChoice.Swing) return Swing;
             if (cfg.Look == LookChoice.Standard) return Standard;
-            var app = FrontApp();
+            return For(FrontApp());
+        }
+
+        static Theme For(string app)
+        {
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
             if (app.Equals("Spider-Man", StringComparison.OrdinalIgnoreCase)) return Swing;
@@ -106,6 +110,13 @@ namespace GameMusicOverlay
         public static DateTime CornerUntil;
 
         public static bool IsFortnite(string app) => app.StartsWith("FortniteClient", StringComparison.OrdinalIgnoreCase);
+
+        /// Name that positions are remembered under: the game in front, or "Desktop" for everything else.
+        public static string FrontGame()
+        {
+            var app = FrontApp();
+            return For(app) != Standard || (app != "" && Native.FullScreen()) ? app : Settings.Desktop;
+        }
 
         public static string FrontApp()
         {

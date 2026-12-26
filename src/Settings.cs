@@ -4,11 +4,32 @@ using System.IO;
 using System.Linq;
 using System.Windows.Input;
 using Microsoft.Win32;
+using System.Globalization;
 
 namespace GameMusicOverlay
 {
     enum Act { PlayPause, Next, Previous, VolumeDown, VolumeUp, Panel }
     enum Corner { TopLeft, TopRight, BottomLeft, BottomRight }
+
+    /// Where a window was dragged to: snapped into a corner, or else anywhere, as shares from 0 to 1 across and down the
+    /// free space. So 1 is always the far edge, whatever the size of the window or screen.
+    class Spot
+    {
+        public Corner? Corner;
+        public double X, Y;
+
+        public static Spot Read(string text)
+        {
+            if (Enum.TryParse(text, out Corner c) && Enum.IsDefined(typeof(Corner), c)) return new Spot { Corner = c };
+            var p = text.Split(',');
+            return p.Length == 2 && Share(p[0], out var x) && Share(p[1], out var y) ? new Spot { X = x, Y = y } : null;
+        }
+
+        static bool Share(string s, out double v) =>
+            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= 0 && v <= 1;
+
+        public override string ToString() => Corner?.ToString() ?? FormattableString.Invariant($"{X:0.####},{Y:0.####}");
+    }
 
     struct Combo
     {
@@ -75,6 +96,9 @@ namespace GameMusicOverlay
             [Act.VolumeUp] = new Combo(Native.MOD_ALT, 0xDE),
             [Act.Panel] = new Combo(Native.MOD_ALT, 0xBF),
         };
+        public const string Desktop = "Desktop";
+        /// Where windows were dragged to, by "Popup.<game>" or "Panel.<game>".
+        public Dictionary<string, Spot> Spots = new Dictionary<string, Spot>();
         public Corner Corner = Corner.TopLeft;
         public int Seconds = 3, Size = 100;
         public LookChoice Look = LookChoice.Automatic;
@@ -101,6 +125,11 @@ namespace GameMusicOverlay
                     else if (k == "Pill") s.Pill = v == "True";
                     else if (k == "Pinned") s.Pinned = v == "True";
                     else if (k == "CheckUpdates") s.CheckUpdates = v == "True";
+                    else if (k.StartsWith("Spot."))
+                    {
+                        var spot = Spot.Read(v);
+                        if (spot != null) s.Spots[k.Substring(5)] = spot;
+                    }
                     else if (k.StartsWith("Key.") && Enum.TryParse(k.Substring(4), out Act a))
                     {
                         var p = v.Split(',');
@@ -121,6 +150,7 @@ namespace GameMusicOverlay
                 var lines = new List<string> { "Corner=" + Corner, "Seconds=" + Seconds, "Look=" + Look, "Size=" + Size, "PopupOnChange=" + PopupOnChange, "Pill=" + Pill, "Pinned=" + Pinned, "Controller=" + Pad };
                 lines.Add("CheckUpdates=" + CheckUpdates);
                 lines.AddRange(Keys.Select(k => $"Key.{k.Key}={k.Value.Mods},{k.Value.Vk}"));
+                lines.AddRange(Spots.Select(p => $"Spot.{p.Key}={p.Value}"));
                 File.WriteAllLines(FilePath, lines);
             }
             catch (Exception e) { Log.Write("Could not save settings", e); }

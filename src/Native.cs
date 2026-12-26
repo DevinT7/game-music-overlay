@@ -35,6 +35,7 @@ namespace GameMusicOverlay
 
         [StructLayout(LayoutKind.Sequential)]
         public struct POINT { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
 
         [StructLayout(LayoutKind.Sequential)]
         struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public POINT ptScreenPos; }
@@ -51,6 +52,12 @@ namespace GameMusicOverlay
 
         public static void AddExStyle(IntPtr h, int style) =>
             SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | style);
+
+        public static void RemoveExStyle(IntPtr h, int style) =>
+            SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) & ~style);
+
+        public static POINT Cursor() { GetCursorPos(out var p); return p; }
+        public static RECT WindowRect(IntPtr h) { GetWindowRect(h, out var r); return r; }
 
         /// Screen area of whichever monitor holds the window in front (the game).
         public static RECT ActiveMonitor()
