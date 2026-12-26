@@ -35,11 +35,12 @@ Set the game's display mode to Windowed Fullscreen (or Borderless).
 True exclusive fullscreen hides every normal window. The shortcuts still work.
 
 MOVING THINGS
-Drag the mouse panel by any empty part. To move the small popup, click the
-arrows at the bottom right of the panel, drag the popup, then click it when
-you're done. Each full-screen game remembers its own spots, and the Fortnite
-lobby has a separate one. "Put back" in Settings undoes it. The pill outside
-games stays at the top center.
+Drag the mouse panel by any empty part. To move the small popup, open your
+game's menu so you can use the mouse, open the panel, click the arrows at its
+bottom right, drag the popup, then click it when you're done.
+Near a corner of the screen they snap into place. Anywhere else they stay where
+you drop them. Each full-screen game remembers its own spots. "Put back" in
+Settings undoes it. The pill outside games stays at the top center.
 
 LOOKS
 It changes to match the game in front: Forza Horizon, Fortnite and Marvel's

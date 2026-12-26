@@ -49,7 +49,7 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 - **Song popup:** appears when the song changes, then fades after 3 seconds. Turn on "Keep it on screen" to pin it. Names too long to fit run past in a loop, and the popup waits until you can read them.
 - **Pill outside games:** a small black pill rests at the top center of the screen, like the Dynamic Island on an iPhone. Point at it for the song and all the controls, or scroll on it for the volume. It names each new song for a moment. You can turn it off in Settings.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
-- **Put them where you like:** drag the mouse panel by any empty part. To move the popup, click the arrows at the bottom right of the panel, then drag it. Each game remembers its own spots, and the Fortnite lobby has a separate one. The pill outside games stays at the top center.
+- **Put them where you like:** drag the mouse panel by any empty part. To move the popup, open your game's menu so you can use the mouse, open the panel, click the arrows at its bottom right, then drag the popup. Both snap into place near a corner of the screen and otherwise stay where you drop them. Each game remembers its own spots. The pill outside games stays at the top center.
 - **Looks that follow the game:** Forza Horizon, Fortnite and Marvel's Spider-Man Remastered (the look called Swing) have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
