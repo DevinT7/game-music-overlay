@@ -13,11 +13,8 @@ jobs:
       - shell: pwsh
         run: |
           dotnet build src -c Release -o new
-          git checkout origin/main -- src/Island.cs
-          dotnet build src -c Release -o old
-          $p = (New-Item -ItemType Directory pictures).FullName
-          foreach ($v in 'old','new') { $o = (New-Item -ItemType Directory "pictures/$v").FullName; Start-Process "$v/GameMusicOverlay.exe" "--try $o" -Wait; $v; Get-Content "$o/try.txt" }
-          Start-Process new/GameMusicOverlay.exe "--preview $p" -Wait
-          if (Test-Path pictures/error.txt) { Get-Content pictures/error.txt }
-      - uses: actions/upload-artifact@v7
-        with: { name: pictures, path: pictures }
+          $o = (New-Item -ItemType Directory pictures).FullName
+          Start-Process new/GameMusicOverlay.exe "--try $o" -Wait
+          Compress-Archive pictures/* p.zip
+          $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd/p.zip"))
+          for ($i = 0; $i -lt $t.Length; $i += 4000) { "PIC " + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }

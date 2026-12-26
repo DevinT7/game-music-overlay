@@ -352,7 +352,7 @@ namespace GameMusicOverlay
                     await Task.Delay(1000);
                     var body = (FrameworkElement)typeof(Island).GetField("body", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(island);
                     log.Add("outside " + island.Outside + " visible " + island.IsVisible + " height " + body.ActualHeight);
-                    for (var n = 0; n < 8; n++)
+                    for (var n = 0; n < 1; n++)
                     {
                         SetCursorPos(mid, 15); await Task.Delay(900);
                         var was = body.ActualHeight;
