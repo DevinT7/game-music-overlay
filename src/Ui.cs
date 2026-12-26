@@ -942,7 +942,11 @@ namespace GameMusicOverlay
         readonly Settings cfg;
         readonly Hotkeys keys;
         readonly Dictionary<Act, Button> buttons = new Dictionary<Act, Button>();
-        readonly TextBlock hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim };
+        readonly TextBlock hint = Note("");
+        readonly TabControl tabs = new TabControl { Margin = new Thickness(20, 16, 20, 0) };
+        // All pages share one spot, so the window is as tall as the longest and keeps its size.
+        readonly Grid pages = new Grid { Margin = new Thickness(20, 16, 20, 20) };
+        readonly ScrollViewer scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         const string Help = "Click a shortcut, then press the new keys. Esc cancels.";
         Act? capturing;
 
@@ -955,8 +959,34 @@ namespace GameMusicOverlay
             Resources = (ResourceDictionary)XamlReader.Parse(Styles);
             SourceInitialized += (s, e) => Native.DarkTitleBar(new WindowInteropHelper(this).Handle);
 
-            var p = new StackPanel { Margin = new Thickness(20, 8, 20, 20) };
-            p.Children.Add(Head("Shortcuts"));
+            // Scrolls on screens too short for the longest page.
+            MaxHeight = SystemParameters.WorkArea.Height;
+            var body = new DockPanel();
+            DockPanel.SetDock(tabs, Dock.Top);
+            body.Children.Add(tabs);
+            body.Children.Add(scroll);
+            Content = body;
+            scroll.Content = pages;
+            tabs.SelectionChanged += (s, e) =>
+            {
+                Stop();
+                for (var i = 0; i < pages.Children.Count; i++) pages.Children[i].Visibility = i == tabs.SelectedIndex ? Visibility.Visible : Visibility.Hidden;
+                scroll.ScrollToTop();
+            };
+
+            Page("Popup",
+                Group(
+                    Row("Look", LookPicker(previewLook)),
+                    Row("Size", Stepper(() => cfg.Size + "%", by => cfg.Size = Math.Max(70, Math.Min(130, cfg.Size + by * 10)), "Smaller", "Larger", preview)),
+                    Row("Where it appears in other games", CornerPicker(preview))),
+                Head("When it shows"),
+                Group(
+                    Row("Show it when the song changes", Switch("Show it when the song changes", cfg.PopupOnChange, v => { cfg.PopupOnChange = v; cfg.Save(); })),
+                    Row("Stays for", Stepper(() => cfg.Seconds == 1 ? "1 second" : cfg.Seconds + " seconds", by => cfg.Seconds = Math.Max(1, Math.Min(10, cfg.Seconds + by)), "Shorter", "Longer", preview)),
+                    Row("Keep it on screen", Switch("Keep it on screen", cfg.Pinned, v => { cfg.Pinned = v; cfg.Save(); preview(); }))),
+                Head("Outside games"),
+                Group(Row("Small pill at the top", Switch("Small pill at the top outside games", cfg.Pill, v => { cfg.Pill = v; cfg.Save(); preview(); }))));
+
             var rows = Names.Keys.Select(a =>
             {
                 var b = new Button { MinWidth = 116 };
@@ -964,53 +994,40 @@ namespace GameMusicOverlay
                 buttons[a] = b;
                 return Row(Names[a], b);
             }).ToArray();
-            p.Children.Add(Group(rows));
-            p.Children.Add(hint);
+            Page("Shortcuts", Group(rows), hint);
 
-            p.Children.Add(Head("Controller"));
-            p.Children.Add(Group(Row("Use shortcuts in", PadPicker())));
-            p.Children.Add(new TextBlock
-            {
-                Text = "Forza Horizon: D-pad right or left changes the song while you drive. Unbind Radio, Telemetry and Forza Link from them in the game's controller settings.\n\nHold LB and move the right stick up or down for the volume. Click it to play or pause, or keep it clicked for the big panel. In other games, LB and the stick to the right or left changes the song.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim,
-            });
+            Page("Controller",
+                Group(Row("Use shortcuts in", PadPicker())),
+                Head("Playback"),
+                Group(
+                    Row("Volume", Keys("Hold LB, right stick up or down")),
+                    Row("Play or pause", Keys("Hold LB, click right stick")),
+                    Row("Big panel", Keys("Hold LB, keep right stick clicked"))),
+                Head("Change the song"),
+                Group(
+                    Row("Forza Horizon", Keys("D-pad left or right")),
+                    Row("Other games", Keys("Hold LB, right stick left or right"))),
+                Note("In Forza, unbind Radio, Telemetry and Forza Link from D-pad left and right in the game's controller settings."));
 
-            p.Children.Add(Head("Song popup"));
-            p.Children.Add(Group(
-                Row("Look", LookPicker(previewLook)),
-                Row("Size", Stepper(() => cfg.Size + "%", by => cfg.Size = Math.Max(70, Math.Min(130, cfg.Size + by * 10)), "Smaller", "Larger", preview)),
-                Row("Where it appears in other games", CornerPicker(preview)),
-                Row("Small pill at the top outside games", Switch("Small pill at the top outside games", cfg.Pill, v => { cfg.Pill = v; cfg.Save(); preview(); })),
-                Row("Keep it on screen", Switch("Keep it on screen", cfg.Pinned, v => { cfg.Pinned = v; cfg.Save(); preview(); })),
-                Row("Stays for", Stepper(() => cfg.Seconds == 1 ? "1 second" : cfg.Seconds + " seconds", by => cfg.Seconds = Math.Max(1, Math.Min(10, cfg.Seconds + by)), "Shorter", "Longer", preview)),
-                Row("Show it when the song changes", Switch("Show it when the song changes", cfg.PopupOnChange, v => { cfg.PopupOnChange = v; cfg.Save(); }))));
-
-            p.Children.Add(Head("Windows"));
-            p.Children.Add(Group(Row("Start when I sign in", Switch("Start when I sign in", Settings.StartWithWindows, v => Settings.StartWithWindows = v))));
-
-            p.Children.Add(Head("Updates"));
             var version = new Button { MinWidth = 116 };
             void ShowUpdate() { version.Content = updater.Label; version.IsEnabled = !updater.Busy; version.Tag = updater.Available != null ? "on" : null; }
             version.Click += (s, e) => update();
             updater.Changed += ShowUpdate;
             Closed += (s, e) => updater.Changed -= ShowUpdate;
             ShowUpdate();
-            p.Children.Add(Group(
-                Row("Version " + Updater.Current, version),
-                Row("Tell me about new versions", Switch("Tell me about new versions", cfg.CheckUpdates, v => { cfg.CheckUpdates = v; cfg.Save(); }))));
-
             var close = new Button { MinWidth = 116, Content = "Quit" };
             close.Click += (s, e) => quit();
-            p.Children.Add(Head("Quit"));
-            p.Children.Add(Group(Row("Close the app completely", close)));
-            p.Children.Add(new TextBlock
-            {
-                Text = "The popup, shortcuts and icon by the clock stop until you open the app again.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim,
-            });
-            // Scrolls on screens too short for all of it.
-            MaxHeight = SystemParameters.WorkArea.Height;
-            Content = new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            Page("General",
+                Group(Row("Start when I sign in", Switch("Start when I sign in", Settings.StartWithWindows, v => Settings.StartWithWindows = v))),
+                Head("Updates"),
+                Group(
+                    Row("Version " + Updater.Current, version),
+                    Row("Tell me about new versions", Switch("Tell me about new versions", cfg.CheckUpdates, v => { cfg.CheckUpdates = v; cfg.Save(); }))),
+                Head("Quit"),
+                Group(Row("Close the app completely", close)),
+                Note("The popup, shortcuts and icon by the clock stop until you open the app again."));
+
+            tabs.SelectedIndex = 0;
             PreviewKeyDown += OnKey;
             Deactivated += (s, e) => Stop();
             Closed += (s, e) => Stop();
@@ -1027,6 +1044,21 @@ namespace GameMusicOverlay
         <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#28FFFFFF'/></Trigger>
         <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#99FFFFFF'/></Trigger>
         <Trigger Property='Tag' Value='on'><Setter TargetName='b' Property='Background' Value='White'/><Setter Property='Foreground' Value='#15161A'/></Trigger>
+      </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType='TabControl'>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TabControl'>
+      <Border Background='#0DFFFFFF' CornerRadius='12' Padding='4'><UniformGrid Rows='1' IsItemsHost='True'/></Border></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType='TabItem'>
+    <Setter Property='Foreground' Value='#C4C7CE'/><Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TabItem'>
+      <Border x:Name='b' Height='32' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' CornerRadius='8'>
+        <ContentPresenter ContentSource='Header' HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#14FFFFFF'/></Trigger>
+        <Trigger Property='IsSelected' Value='True'><Setter TargetName='b' Property='Background' Value='#28FFFFFF'/><Setter Property='Foreground' Value='White'/></Trigger>
+        <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#99FFFFFF'/></Trigger>
       </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType='CheckBox'>
@@ -1052,6 +1084,22 @@ namespace GameMusicOverlay
       </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
 </ResourceDictionary>";
+
+        void Page(string name, params UIElement[] parts)
+        {
+            var p = new StackPanel { Visibility = Visibility.Hidden };
+            foreach (var x in parts) p.Children.Add(x);
+            pages.Children.Add(p);
+            tabs.Items.Add(new TabItem { Header = name });
+        }
+
+        /// The names of the tabs, and a way to open one, for the pictures.
+        public IEnumerable<string> Tabs => tabs.Items.Cast<TabItem>().Select(t => (string)t.Header);
+        public void Turn(string name) => tabs.SelectedIndex = Tabs.ToList().IndexOf(name);
+
+        static TextBlock Note(string t) => new TextBlock { Text = t, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 0, 0), FontSize = 12, Foreground = Look.Dim };
+
+        static TextBlock Keys(string t) => new TextBlock { Text = t, Foreground = Look.Dim };
 
         static TextBlock Head(string t) => new TextBlock { Text = t, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Look.Dim, Margin = new Thickness(2, 14, 0, 8) };
 

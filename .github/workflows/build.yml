@@ -35,7 +35,7 @@ jobs:
           $out = New-Item -ItemType Directory pictures
           Start-Process build/GameMusicOverlay.exe "--preview $out" -Wait
           if (Test-Path pictures/error.txt) { Get-Content pictures/error.txt; exit 1 }
-          if (!(Test-Path pictures/settings.png)) { 'No pictures were made'; exit 1 }
+          if (!(Test-Path pictures/settings-general.png)) { 'No pictures were made'; exit 1 }
       - name: Test updating
         shell: pwsh
         run: ./tests/update.ps1

@@ -316,7 +316,8 @@ namespace GameMusicOverlay
                     panel.Update(); panel.SetVolume(0); await Save(panel, folder, "paused-panel");
                     media.Fake("", "", null, false); toast.ShowTrack(media); await Save(toast, folder, "nothing");
                     cfg.Look = LookChoice.Automatic;
-                    OpenSettings(); await Save(settings, folder, "settings");
+                    OpenSettings();
+                    foreach (var tab in settings.Tabs) { settings.Turn(tab); await Save(settings, folder, "settings-" + tab.ToLowerInvariant()); }
                 }
                 catch (Exception x) { File.WriteAllText(System.IO.Path.Combine(folder, "error.txt"), x.ToString()); }
                 Shutdown();
