@@ -78,7 +78,7 @@ namespace GameMusicOverlay
 
         // The pill is low enough to stay inside a browser's row of tabs.
         const double Gap = 4, Low = 24, RestWidth = 80, TellWidth = 236, OpenWidth = 280, OpenHeight = 164, Side = 16, Above = 14, Art = 44, SmallArt = 16;
-        const double OpenAfter = 0.09, CloseAfter = 0.3, Untouched = 15;
+        const double OpenAfter = 0.09, CloseAfter = 0.06, Untouched = 15;
 
         readonly Settings cfg;
         readonly Media media;
@@ -303,8 +303,8 @@ namespace GameMusicOverlay
             var closing = to == Size.Rest;
             size = to;
             var open = to == Size.Open;
-            var time = closing ? 0.28 : 0.38;
-            IEasingFunction ease = closing ? (IEasingFunction)new CubicEase { EasingMode = EasingMode.EaseInOut } : new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
+            var time = closing ? 0.2 : 0.38;
+            IEasingFunction ease = closing ? (IEasingFunction)new CubicEase { EasingMode = EasingMode.EaseOut } : new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
             Run(body, WidthProperty, open ? OpenWidth : to == Size.Tell ? TellWidth : RestWidth, time, ease);
             Run(body, HeightProperty, Gap + (open ? OpenHeight : Low), time, ease);
             var part = open ? 1 : SmallArt / Art;
