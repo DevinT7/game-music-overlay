@@ -91,7 +91,11 @@ namespace GameMusicOverlay
             if (cfg.Look == LookChoice.Fortnite) return Fortnite;
             if (cfg.Look == LookChoice.Swing) return Swing;
             if (cfg.Look == LookChoice.Standard) return Standard;
-            var app = FrontApp();
+            return For(FrontApp());
+        }
+
+        static Theme For(string app)
+        {
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
             if (app.Equals("Spider-Man", StringComparison.OrdinalIgnoreCase)) return Swing;
@@ -111,8 +115,7 @@ namespace GameMusicOverlay
         public static string FrontGame()
         {
             var app = FrontApp();
-            var game = app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase) || IsFortnite(app) || (app != "" && Native.FullScreen());
-            return game ? app : Settings.Desktop;
+            return For(app) != Standard || (app != "" && Native.FullScreen()) ? app : Settings.Desktop;
         }
 
         public static string FrontApp()

@@ -180,7 +180,8 @@ namespace GameMusicOverlay
     class CutCard : FrameworkElement
     {
         readonly Theme theme;
-        public CutCard(Theme theme) { this.theme = theme; }
+        readonly bool outline;   // only a bright line around it
+        public CutCard(Theme theme, bool outline = false) { this.theme = theme; this.outline = outline; }
 
         protected override void OnRender(DrawingContext d)
         {
@@ -193,6 +194,7 @@ namespace GameMusicOverlay
                 s.PolyLineTo(new[] { new Point(w - c, 0.5), new Point(w - 0.5, c), new Point(w - 0.5, h - 0.5), new Point(c, h - 0.5), new Point(0.5, h - c) }, true, false);
             }
             g.Freeze();
+            if (outline) { d.DrawGeometry(null, new Pen(Look.Text, 2), g); return; }
             d.DrawGeometry(theme.Card, new Pen(theme.Edge, 1), g);
             d.DrawRectangle(theme.Stripe, null, new Rect(0, 0, 4, h - c));
         }
@@ -426,7 +428,7 @@ namespace GameMusicOverlay
         FrameworkElement card;
         double cardWidth;
         bool fading;
-        protected Border Outline { get; private set; }
+        protected FrameworkElement Outline { get; private set; }
         Native.POINT grabbed;
         Native.RECT before;
         const double Shadow = 22;
@@ -476,11 +478,47 @@ namespace GameMusicOverlay
             if (!Moved && Math.Abs(dx) < 4 && Math.Abs(dy) < 4) return;   // just a click
             Moved = true;
             Free(out var area, out var sides, out var shadow);
-            double Share(double at, double from, double to) => to <= from ? 0 : Math.Max(0, Math.Min(1, (at - from) / (to - from)));
-            Cfg.Spots[SpotName] = new Point(
-                Share(before.Left + dx + sides, area.Left, area.Right), Share(before.Top + dy + shadow, area.Top, area.Bottom));
-            Place();
+            var at = new Point(Math.Max(area.Left, Math.Min(area.Right, before.Left + dx + sides)), Math.Max(area.Top, Math.Min(area.Bottom, before.Top + dy + shadow)));
+            var corner = Near(at, area);
+            var snapped = Spot(out var last) && last.Corner == corner;
+            double Share(double part, double whole) => whole <= 0 ? 0 : part / whole;
+            Cfg.Spots[SpotName] = corner != null ? new Spot { Corner = corner }
+                : new Spot { X = Share(at.X - area.Left, area.Width), Y = Share(at.Y - area.Top, area.Height) };
+            // It slips into a corner, and otherwise stays under the mouse.
+            Place(corner != null);
+            if (!snapped) Snapped(corner != null);
         }
+
+        /// How close to a corner's place a window has to be dragged to snap into it, as a share of the height of the screen.
+        const double Reach = 0.06;
+        /// While dragging: it went into a corner, or came out of one.
+        protected virtual void Snapped(bool on) { }
+
+        /// The corner that a card dragged to this point snaps into, if any.
+        Corner? Near(Point at, Rect area)
+        {
+            var m = Native.ActiveMonitor();
+            var reach = Reach * (m.Bottom - m.Top);
+            foreach (Corner c in Enum.GetValues(typeof(Corner)))
+            {
+                var p = InCorner(c, area);
+                if (Math.Abs(at.X - p.X) <= reach && Math.Abs(at.Y - p.Y) <= reach) return c;
+            }
+            return null;
+        }
+
+        /// Where the card's top left corner goes when it is in that corner of the screen.
+        Point InCorner(Corner c, Rect area)
+        {
+            double side = Side(Native.ActiveMonitor()), x = Math.Min(side, area.Width / 2), y = Math.Min(side, area.Height / 2);
+            return new Point(
+                IsLeft(c) ? area.Left + x : area.Right - x,
+                c == Corner.TopLeft || c == Corner.TopRight ? area.Top + y : area.Bottom - y);
+        }
+
+        /// The distance the current look keeps from the edge of the screen.
+        int Side(Native.RECT m) => Theme.Fixed ? (int)(Theme.Side * Math.Min(m.Right - m.Left, (m.Bottom - m.Top) * 16 / 9))
+            : (int)(24 * PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11);
 
         /// Where the card's top left corner may go on the screen, and the size of the empty margin around the card.
         void Free(out Rect area, out int sides, out int shadow)
@@ -492,14 +530,11 @@ namespace GameMusicOverlay
                 Math.Max(0, m.Right - m.Left - (ActualWidth * scale.M11 - 2 * sides)), Math.Max(0, m.Bottom - m.Top - (ActualHeight * scale.M22 - 2 * shadow)));
         }
 
-        /// The popup has another size and place in a game's menus, so it has another spot there too.
-        string SpotName => Kind + "." + Theme.FrontGame() + (InMenu ? ".Menu" : "");
+        /// One spot for the whole game. The mouse can only drag while the game shows its pointer, which is when a menu is
+        /// open, so a separate spot for menus would leave no way to choose the one for play.
+        string SpotName => Kind + "." + Theme.FrontGame();
 
-        bool Spot(out Point p)
-        {
-            p = default(Point);
-            return Cfg.Spots.TryGetValue(SpotName, out p);
-        }
+        bool Spot(out Spot p) => Cfg.Spots.TryGetValue(SpotName, out p);
 
         /// Draws the window's contents in the current look.
         protected abstract UIElement Draw();
@@ -551,7 +586,8 @@ namespace GameMusicOverlay
                 accentLine = new Border { Height = 4, VerticalAlignment = VerticalAlignment.Bottom };
                 back.Children.Add(accentLine);
             }
-            Outline = new Border { CornerRadius = round, BorderBrush = Look.Text, BorderThickness = new Thickness(2), Visibility = Visibility.Collapsed };
+            Outline = t.Cut > 0 ? new CutCard(t, true) : (FrameworkElement)new Border { CornerRadius = round, BorderBrush = Look.Text, BorderThickness = new Thickness(2) };
+            Outline.Visibility = Visibility.Collapsed;
             back.Children.Add(Outline);
             g.Children.Add(back);
             g.Children.Add(new Border { Padding = padding, Child = content });
@@ -628,14 +664,15 @@ namespace GameMusicOverlay
             hideTimer.Stop(); hideTimer.Interval = TimeSpan.FromSeconds(seconds); hideTimer.Start();
         }
 
-        bool OnLeft => Spot(out var p) ? p.X < 0.5 : Theme.Fixed ? !Theme.OnRight : Cfg.Corner == Corner.TopLeft || Cfg.Corner == Corner.BottomLeft;
+        static bool IsLeft(Corner c) => c == Corner.TopLeft || c == Corner.BottomLeft;
+        bool OnLeft => Spot(out var p) ? (p.Corner is Corner c ? IsLeft(c) : p.X < 0.5) : Theme.Fixed ? !Theme.OnRight : IsLeft(Cfg.Corner);
 
         /// Gliding, it moves to its new place instead of jumping there.
         protected void Place(bool glide = false)
         {
             var m = Native.ActiveMonitor();
             var scale = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
-            int high = m.Bottom - m.Top, wide = m.Right - m.Left;
+            var high = m.Bottom - m.Top;
             // Game looks grow with the screen, like the game's own display.
             var size = Cfg.Size / 100.0 * (Theme.Fixed ? Math.Max(1, high / scale.M22 / FullSize) : 1);
             // Menus belong to the game's own picture, which is smaller than the screen when the game isn't full screen.
@@ -659,11 +696,12 @@ namespace GameMusicOverlay
             if (Spot(out var p))
             {
                 Free(out var area, out var left, out var above);
-                MoveTo((int)Math.Round(area.Left + p.X * area.Width) - left, (int)Math.Round(area.Top + p.Y * area.Height) - above, glide);
+                var at = p.Corner is Corner c ? InCorner(c, area) : new Point(area.Left + p.X * area.Width, area.Top + p.Y * area.Height);
+                MoveTo((int)Math.Round(at.X) - left, (int)Math.Round(at.Y) - above, glide);
                 return;
             }
             int w = (int)(ActualWidth * scale.M11), h = (int)(ActualHeight * scale.M22), shadow = (int)(Shadow * scale.M22), sides = (int)(Sides * scale.M11);
-            var side = Theme.Fixed ? (int)(Theme.Side * Math.Min(wide, high * 16 / 9)) : (int)(24 * scale.M11);
+            var side = Side(m);
             var x = OnLeft ? m.Left + side - sides : m.Right - side - w + sides;
             int y;
             if (InMenu)
@@ -818,6 +856,11 @@ namespace GameMusicOverlay
             if (moved) Keep(MoveTime); else TimeUp();
         }
 
+        protected override void Snapped(bool on)
+        {
+            if (moving) title.Text = Titled(on ? "In the corner" : "Drag me");
+        }
+
         public override void FadeOut() { EndMove(); base.FadeOut(); }
 
         protected override bool InMenu => Theme.PopMenuWidth > 0 && menu.Open;
@@ -857,7 +900,7 @@ namespace GameMusicOverlay
             sub.Text = m.HasTrack ? m.Artist : "Start a song in Spotify first";
             if (moving)
             {
-                title.Text = "Drag me"; sub.Text = "Click when you're done";
+                title.Text = Titled("Drag me"); sub.Text = "Click when you're done";
                 Cursor = Cursors.SizeAll; Outline.Visibility = Visibility.Visible;
             }
             // How far into the song you are.

@@ -310,6 +310,7 @@ namespace GameMusicOverlay
                         media.Fake("A sample song with quite a long title that is cut", "Sample Artist", bmp, true);
                         toast.ShowTrack(media); await Save(toast, folder, n + "popup");
                         toast.ShowVolume(media, 0.65f); await Save(toast, folder, n + "volume");
+                        toast.StartMove(media); await Save(toast, folder, n + "move"); toast.FadeOut();
                         panel.Open(); panel.SetVolume(0.65f); await Save(panel, folder, n + "panel");
                         media.Fake("Paused song", "Sample Artist", bmp, false); toast.ShowTrack(media); await Save(toast, folder, n + "paused");
                     }
