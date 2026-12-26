@@ -24,7 +24,7 @@ Windows may show a warning the first time because the app isn't signed. It needs
 | `Alt` + `'` | Music louder |
 | `Alt` + `/` | Open the mouse panel; press again for the small popup |
 
-You can change all of them in Settings. The volume shortcuts change only the music, not the game.
+You can change all of them in Settings. To close the app completely, click Quit at the bottom of Settings, or choose Exit from the icon by the clock. The volume shortcuts change only the music, not the game.
 
 ### On a controller
 
@@ -50,7 +50,7 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 - **Pill outside games:** a small black pill rests at the top center of the screen, like the Dynamic Island on an iPhone. Point at it for the song and all the controls, or scroll on it for the volume. It names each new song for a moment. You can turn it off in Settings.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
 - **Put them where you like:** drag the mouse panel by any empty part. To move the popup, click the arrows at the bottom right of the panel, then drag it. Each game remembers its own spots, and the Fortnite lobby has a separate one. The pill outside games stays at the top center.
-- **Looks that follow the game:** Forza Horizon and Fortnite have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
+- **Looks that follow the game:** Forza Horizon, Fortnite and Marvel's Spider-Man Remastered (the look called Swing) have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
 
@@ -83,7 +83,7 @@ Raise `<Version>` in `src/GameMusicOverlay.csproj` in your pull request. Once it
 
 ## Remove it
 
-Turn off "Start when I sign in" in Settings, choose Exit from the icon by the clock, then delete the folder. Settings are kept in `%APPDATA%\GameMusicOverlay`.
+Turn off "Start when I sign in" in Settings, click Quit at the bottom of Settings, then delete the folder. Settings are kept in `%APPDATA%\GameMusicOverlay`.
 
 ## License
 
@@ -91,6 +91,6 @@ The code is under the [MIT License](LICENSE). The bundled fonts keep their own l
 
 ## Credits
 
-The Forza and Fortnite looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow) and [Archivo](https://github.com/Omnibus-Type/Archivo), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
+The Forza, Fortnite and Swing looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow), [Archivo](https://github.com/Omnibus-Type/Archivo) and [Big Shoulders](https://github.com/xotypeco/big_shoulders), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
 
-This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games or Epic Games.
+This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games, Epic Games, Sony, Insomniac Games or Marvel.

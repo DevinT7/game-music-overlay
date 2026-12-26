@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace GameMusicOverlay
 {
-    enum LookChoice { Automatic, Forza, Fortnite, Standard }
+    enum LookChoice { Automatic, Forza, Fortnite, Swing, Standard }
 
     /// Everything that differs between the looks. Sizes are for a screen 810 units high; game looks grow with the screen.
     class Theme
@@ -23,6 +23,10 @@ namespace GameMusicOverlay
         public Brush Track = Look.Track;
         public int Segments = 1, Redline;
         public double PopBar, PanBar, BarRadius;
+        public double Cut;                   // size of the corners cut off at the top right and bottom left, with a thin outline
+        public Brush Edge, Stripe;           // that outline, and the stripe down the left side
+        public bool Blocks, Capitals;        // the progress bar is made of slanted blocks; titles are in capitals
+        public Brush Progress;               // null = the song's colour
         public const double PopPad = 12;
         public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
         // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
@@ -65,15 +69,32 @@ namespace GameMusicOverlay
             Fixed = true, Side = 0.028, PopTop = 0.054, PopMenuWidth = 0.334, PopMenuHeight = 0.0667, PopMenuTop = 0.0312, PopMenuRight = 0.138, PopPanelTop = 0.101, PopPanelRight = 0.631, PanTop = 0.089,
         };
 
+        /// For Marvel's Spider-Man Remastered: dark see-through glass with thin bright lines, in the high-tech style of its
+        /// display but with a layout of its own. The progress bar is a row of slanted blocks, with the current
+        /// one in red. Sits at the bottom left, away from the health bar and objectives above, the gadgets at the
+        /// top right, the map at the bottom right and the subtitles in the middle.
+        public static readonly Theme Swing = new Theme
+        {
+            Name = "Swing", TitleFont = Fonts.Get("GMO City Title"), TextFont = Fonts.Get("GMO City Text"), OwnBold = true, Capitals = true,
+            PopFull = 1080, PopWidth = 410, PopArt = 84, PopTitle = 27, PopText = 19, PanWidth = 500, PanArt = 124, PanTitle = 38, PanText = 21,
+            Radius = 0, ArtRadius = 0, ButtonRadius = 0, PlayWidth = 100, PlayHeight = 60, PlayRadius = 0, PanPad = 28,
+            Card = Look.Down("#EB0B1424", "#E30E3444"), Cut = 20, Edge = Look.B("#8C63D3E6"), Stripe = Look.B("#E02945"),
+            Play = Look.B("#D9233F"), PlayInk = Look.Text, Volume = Look.B("#63D3E6"), Progress = Look.B("#63D3E6"),
+            Track = Look.B("#4D8FC4D6"), Blocks = true, Segments = 20, PopBar = 9, PanBar = 14,
+            Fixed = true, Side = 0.028, PopTop = 0.82, PanTop = 0.34,
+        };
+
         /// Goes only by the name of the app in front. The game itself is never opened or read.
         public static Theme Pick(Settings cfg)
         {
             if (cfg.Look == LookChoice.Forza) return Forza;
             if (cfg.Look == LookChoice.Fortnite) return Fortnite;
+            if (cfg.Look == LookChoice.Swing) return Swing;
             if (cfg.Look == LookChoice.Standard) return Standard;
             var app = FrontApp();
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
+            if (app.Equals("Spider-Man", StringComparison.OrdinalIgnoreCase)) return Swing;
             return Standard;
         }
 
