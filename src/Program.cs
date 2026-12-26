@@ -60,6 +60,7 @@ namespace GameMusicOverlay
         [STAThread]
         static void Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == "--try") { new App().Try(args[1]); return; }
             if (args.Length == 2 && args[0] == "--preview") { new App().Preview(args[1]); return; }
             if (args.Length == 2 && args[0] == "--check") { new App().RunCheck(args[1]); return; }
             var first = ClaimRunning();
@@ -320,6 +321,79 @@ namespace GameMusicOverlay
                     foreach (var tab in settings.Tabs) { settings.Turn(tab); await Save(settings, folder, "settings-" + tab.ToLowerInvariant()); }
                 }
                 catch (Exception x) { File.WriteAllText(System.IO.Path.Combine(folder, "error.txt"), x.ToString()); }
+                Shutdown();
+            };
+            Run();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
+        static void Shot(string file)
+        {
+            var b = Forms.Screen.PrimaryScreen.Bounds;
+            using (var m = new System.Drawing.Bitmap(b.Width, b.Height))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(m)) g.CopyFromScreen(0, 0, 0, 0, m.Size);
+                m.Save(file);
+            }
+        }
+        void Try(string folder)
+        {
+            Build();
+            var log = new List<string>();
+            Startup += async (s, e) =>
+            {
+                try
+                {
+                    media.Fake("Sample song", "Sample Artist", null, true);
+                    var mid = Forms.Screen.PrimaryScreen.Bounds.Width / 2;
+                    SetCursorPos(mid, 600);
+                    island.Update(); island.Start();
+                    await Task.Delay(1000);
+                    var body = (FrameworkElement)typeof(Island).GetField("body", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(island);
+                    log.Add("outside " + island.Outside + " visible " + island.IsVisible + " height " + body.ActualHeight);
+                    for (var n = 0; n < 8; n++)
+                    {
+                        SetCursorPos(mid, 15); await Task.Delay(900);
+                        var was = body.ActualHeight;
+                        if (n == 0) Shot(System.IO.Path.Combine(folder, "island.png"));
+                        var t = System.Diagnostics.Stopwatch.StartNew();
+                        long begin = -1, half = -1, end = -1;
+                        EventHandler h = (a, b) =>
+                        {
+                            var y = body.ActualHeight;
+                            if (begin < 0 && y < was - 1) begin = t.ElapsedMilliseconds;
+                            if (half < 0 && y < (was + 28) / 2) half = t.ElapsedMilliseconds;
+                            if (end < 0 && y < 29) end = t.ElapsedMilliseconds;
+                        };
+                        CompositionTarget.Rendering += h;
+                        SetCursorPos(mid, 600);
+                        await Task.Delay(900);
+                        CompositionTarget.Rendering -= h;
+                        log.Add($"open {was}: starts {begin} half {half} closed {end} ms");
+                    }
+                    SetCursorPos(mid, 15); await Task.Delay(900);
+                    var low = body.ActualHeight; EventHandler k = (a, b) => low = Math.Min(low, body.ActualHeight);
+                    CompositionTarget.Rendering += k;
+                    SetCursorPos(mid, 300); await Task.Delay(25); SetCursorPos(mid, 100); await Task.Delay(500);
+                    log.Add("slipped out for 25 ms: lowest height " + low + " open " + island.Opened);
+                    SetCursorPos(mid, 300); await Task.Delay(130); SetCursorPos(mid, 15); await Task.Delay(900);
+                    log.Add("back while closing: open " + island.Opened + " height " + body.ActualHeight);
+                    CompositionTarget.Rendering -= k;
+                    SetCursorPos(5, 600); await Task.Delay(600);
+                    OpenSettings(); await Task.Delay(800);
+                    var tabs = (System.Windows.Controls.TabControl)typeof(SettingsWindow).GetField("tabs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(settings);
+                    foreach (System.Windows.Controls.TabItem i in tabs.Items)
+                    {
+                        var c = i.PointToScreen(new Point(i.ActualWidth / 2, i.ActualHeight / 2));
+                        SetCursorPos((int)c.X, (int)c.Y); await Task.Delay(100);
+                        mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); await Task.Delay(400);
+                        log.Add("clicked " + i.Header + " selected " + i.IsSelected + " window " + settings.ActualWidth + "x" + settings.ActualHeight);
+                        Shot(System.IO.Path.Combine(folder, "tab-" + i.Header + ".png"));
+                    }
+                }
+                catch (Exception x) { log.Add(x.ToString()); }
+                File.WriteAllLines(System.IO.Path.Combine(folder, "try.txt"), log);
                 Shutdown();
             };
             Run();
