@@ -121,9 +121,9 @@ namespace GameMusicOverlay
         };
 
         /// A button for something that is on or off, like shuffle. Dim when the player doesn't offer it.
-        public static void Switch(Border button, Path icon, bool on, bool can, Brush main, Brush ink)
+        public static void Switch(Border button, Path icon, bool on, bool can, Brush main, Brush ink, Brush off = null)
         {
-            button.Background = on ? main : Brushes.Transparent; icon.Fill = on ? ink : Text;
+            button.Background = on ? main : Brushes.Transparent; icon.Fill = on ? ink : off ?? Text;
             button.IsEnabled = can; button.Opacity = can ? 1 : 0.35;
         }
 
@@ -176,6 +176,44 @@ namespace GameMusicOverlay
         }
     }
 
+    /// A flat block with an outline, light along the top and left and dark along the bottom and right, like the buttons
+    /// and slots in Minecraft. Turned round it looks pressed in, and without a fill it frames what is under it.
+    class BevelBox : FrameworkElement
+    {
+        static readonly Brush Light = Look.B("#FFFFFF"), Soft = Look.B("#AAAAAA"), Dark = Look.B("#555555"), Black = Look.B("#000000");
+        readonly Brush fill, first, second;
+        readonly double edge, outline;
+        public BevelBox(Brush fill, double edge = 4, double outline = 0, bool soft = false, bool pressed = false)
+        {
+            this.fill = fill; this.edge = edge; this.outline = outline; IsHitTestVisible = false;
+            var light = soft ? Soft : Light;
+            first = pressed ? Dark : light; second = pressed ? light : Dark;
+        }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            double w = ActualWidth, h = ActualHeight, e = edge, o = outline;
+            if (w <= 2 * (e + o) || h <= 2 * (e + o)) return;
+            if (o > 0) d.DrawRectangle(Black, null, new Rect(0, 0, w, h));
+            double r = w - o, b = h - o;
+            if (fill != null) d.DrawRectangle(fill, null, new Rect(o, o, r - o, b - o));
+            Shape(d, first, new Point(o, o), new Point(r, o), new Point(r - e, o + e), new Point(o + e, o + e), new Point(o + e, b - e), new Point(o, b));
+            Shape(d, second, new Point(r, o), new Point(r, b), new Point(o, b), new Point(o + e, b - e), new Point(r - e, b - e), new Point(r - e, o + e));
+        }
+
+        static void Shape(DrawingContext d, Brush fill, params Point[] points)
+        {
+            var g = new StreamGeometry();
+            using (var s = g.Open())
+            {
+                s.BeginFigure(points[0], true, true);
+                s.PolyLineTo(points.Skip(1).ToList(), false, false);
+            }
+            g.Freeze();
+            d.DrawGeometry(fill, null, g);
+        }
+    }
+
     /// A card with the top right and bottom left corners cut off, a thin outline and a stripe down the left side.
     class CutCard : FrameworkElement
     {
@@ -204,7 +242,9 @@ namespace GameMusicOverlay
     class Bar : FrameworkElement
     {
         readonly double thickness, radius;
-        readonly int segments, redline;
+        readonly int redline;
+        int segments;
+        public int Segments { set { segments = value; InvalidateVisual(); } }
         readonly Brush track;
         static readonly Brush Red = Look.B("#FF1478");
         double value;
@@ -212,6 +252,8 @@ namespace GameMusicOverlay
         public bool Dragging { get; private set; }
         /// Drawn as slanted blocks, with the current one in this colour. Not when null.
         public Brush Marker;
+        /// Dark bed drawn behind the bar. Not when null.
+        public Brush Well;
         public Brush Fill { set { fill = value; InvalidateVisual(); } }
         public event Action<double> Moving, Picked;
 
@@ -232,10 +274,16 @@ namespace GameMusicOverlay
             if (w <= 0) return;
             d.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, ActualHeight));   // so the whole height can be clicked
             if (Marker != null) { Blocks(d, w); return; }
-            var one = (w - gap * (segments - 1)) / segments;
+            double inset = 0;
+            if (Well != null)
+            {
+                inset = 2; gap = 2;
+                d.DrawRectangle(Well, null, new Rect(0, top - inset, w, thickness + 2 * inset));
+            }
+            var one = (w - 2 * inset - gap * (segments - 1)) / segments;
             for (int i = 0; i < segments; i++)
             {
-                var r = new Rect(i * (one + gap), top, one, thickness);
+                var r = new Rect(inset + i * (one + gap), top, one, thickness);
                 d.DrawRoundedRectangle(i >= segments - redline ? Red : track, null, r, radius, radius);
                 var part = Clamp(value * segments - i) * one;
                 if (part >= 0.5) d.DrawRoundedRectangle(fill, null, new Rect(r.X, top, part, thickness), radius, radius);
@@ -567,13 +615,14 @@ namespace GameMusicOverlay
             backdrop = null; accentLine = null; card = g; cardWidth = width;
             // A see-through card would show its own shadow, so only solid ones get one.
             if (t.Cut > 0) back.Children.Add(new CutCard(t));
+            else if (t.Bevel) back.Children.Add(new BevelBox(t.Card, 4, 3));
             else if (t.Slant == 0)
                 back.Children.Add(new Border
                 {
                     Background = Look.Card, CornerRadius = round, CacheMode = new BitmapCache(),
                     Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Direction = 270, Opacity = 0.5 },
                 });
-            if (t.Cut == 0) back.Children.Add(new Border { Background = t.Card, CornerRadius = round });
+            if (t.Cut == 0 && !t.Bevel) back.Children.Add(new Border { Background = t.Card, CornerRadius = round });
             if (t.TintFromArt)
             {
                 backdrop = new Border { CornerRadius = new CornerRadius(Math.Max(0, t.Radius - 1)), Opacity = 0.55 };
@@ -586,7 +635,7 @@ namespace GameMusicOverlay
                 accentLine = new Border { Height = 4, VerticalAlignment = VerticalAlignment.Bottom };
                 back.Children.Add(accentLine);
             }
-            Outline = t.Cut > 0 ? new CutCard(t, true) : (FrameworkElement)new Border { CornerRadius = round, BorderBrush = Look.Text, BorderThickness = new Thickness(2) };
+            Outline = t.Cut > 0 ? new CutCard(t, true) : (FrameworkElement)new Border { CornerRadius = round, BorderBrush = t.Bevel ? Look.B("#FFD800") : Look.Text, BorderThickness = new Thickness(2) };
             Outline.Visibility = Visibility.Collapsed;
             back.Children.Add(Outline);
             g.Children.Add(back);
@@ -607,17 +656,26 @@ namespace GameMusicOverlay
             return a;
         }
 
+        /// Looks with blocky edges set the album art into the card like an inventory slot.
+        protected FrameworkElement Framed(ArtView a)
+        {
+            if (!Theme.Bevel) return a;
+            var g = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            g.Children.Add(a); g.Children.Add(new BevelBox(null, 4, 0, false, true));
+            return g;
+        }
+
         protected string Titled(string text) => Theme.Capitals ? text.ToUpper() : text;
 
         protected TextBlock Heading(double size)
         {
-            var t = Look.Label(size, Look.Text, !Theme.OwnBold);
+            var t = Look.Label(size, Theme.Ink ?? Look.Text, !Theme.OwnBold);
             t.FontFamily = Theme.TitleFont;
             return t;
         }
         protected TextBlock Small(double size)
         {
-            var t = Look.Label(size, Look.Dim);
+            var t = Look.Label(size, Theme.Dim ?? Look.Dim);
             t.FontFamily = Theme.TextFont;
             return t;
         }
@@ -883,11 +941,11 @@ namespace GameMusicOverlay
             var t = Theme;
             art = Lean(new ArtView(t.PopArt, t.ArtRadius, true));
             title = new Marquee(Heading(t.PopTitle)); sub = new Marquee(Small(t.PopText));
-            bar = new Bar(t.PopBar, t.Blocks ? t.PopBar + 8 : t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0), Marker = t.Blocks ? t.Stripe : null };
+            bar = new Bar(t.PopBar, t.Blocks ? t.PopBar + 8 : t.PopBar, t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 7, 0, 0), Marker = t.Blocks ? t.Stripe : null, Well = t.Well };
             var text = new StackPanel { Margin = new Thickness(14, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(sub); text.Children.Add(bar);
             var row = new DockPanel();
-            row.Children.Add(art); row.Children.Add(text);
+            row.Children.Add(Framed(art)); row.Children.Add(text);
             return Card(row, t.PopWidth, t.Slant != 0 ? new Thickness(20, 10, 18, 14) : new Thickness(Theme.PopPad));
         }
 
@@ -973,8 +1031,8 @@ namespace GameMusicOverlay
             now = Small(t.PanText - 2); length = Small(t.PanText - 2); percent = Small(t.PanText - 2);
 
             var corner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -6, 0) };
-            corner.Children.Add(Look.Button(Look.Icon(Look.Sliders, 14 * k, Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Settings", () => { FadeOut(); openSettings(); }));
-            corner.Children.Add(Look.Button(Look.Icon(Look.Close, 10 * k, Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Close", FadeOut));
+            corner.Children.Add(Look.Button(Look.Icon(Look.Sliders, 14 * k, t.Dim ?? Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Settings", () => { FadeOut(); openSettings(); }));
+            corner.Children.Add(Look.Button(Look.Icon(Look.Close, 10 * k, t.Dim ?? Look.Dim), 30 * k, 30 * k, t.ButtonRadius, "Close", FadeOut));
             DockPanel.SetDock(corner, Dock.Right);
             // Long titles get a second line before they start to slide.
             heading.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
@@ -984,9 +1042,10 @@ namespace GameMusicOverlay
             var text = new StackPanel { Margin = new Thickness(18, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(title); text.Children.Add(artist);
             var head = new DockPanel();
-            head.Children.Add(corner); head.Children.Add(art); head.Children.Add(text);
+            head.Children.Add(corner); head.Children.Add(Framed(art)); head.Children.Add(text);
 
-            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2), Marker = t.Blocks ? t.Stripe : null };
+            seek = new Bar(t.PanBar, Math.Max(18, t.PanBar + 8), t.BarRadius, t.Track, t.Segments, t.Redline) { Margin = new Thickness(0, 14, 0, 2), Marker = t.Blocks ? t.Stripe : null, Well = t.Well };
+            if (t.Bevel) seek.Segments = 20;
             length.HorizontalAlignment = HorizontalAlignment.Right;
             var times = new Grid();
             times.Children.Add(now); times.Children.Add(length);
@@ -1001,16 +1060,17 @@ namespace GameMusicOverlay
                 play, Look.Button(Look.Icon(Look.Next, 16 * k), 44 * k, 44 * k, t.ButtonRadius, "Next", () => run(Act.Next)), repeat })
             {
                 b.Margin = new Thickness(6 * k, 0, 6 * k, 0);
+                if (t.Bevel) ((Grid)b.Child).Children.Insert(0, new BevelBox(t.Play, 3, 2, true));
                 buttons.Children.Add(b);
             }
 
             speakerIcon = Look.Icon(Look.Speaker, 15 * k);
             var speaker = Look.Button(speakerIcon, 32 * k, 32 * k, t.ButtonRadius, "Mute the music", Mute);
             speaker.Margin = new Thickness(-6, 0, 8, 0);
-            volume = new Bar(4 * k, 20, 2 * k, t.Track);
+            volume = new Bar(4 * k, 20, 2 * k, t.Well == null ? t.Track : Brushes.Transparent) { Well = t.Well };
             percent.Width = 40 * k; percent.TextAlignment = TextAlignment.Right;
             DockPanel.SetDock(percent, Dock.Right);
-            var move = Look.Button(Look.Icon(Look.Move, 15 * k, Look.Dim), 32 * k, 32 * k, t.ButtonRadius, "Move the small popup", () => { FadeOut(); movePopup(); });
+            var move = Look.Button(Look.Icon(Look.Move, 15 * k, t.Dim ?? Look.Dim), 32 * k, 32 * k, t.ButtonRadius, "Move the small popup", () => { FadeOut(); movePopup(); });
             move.Margin = new Thickness(6, 0, -6, 0);
             DockPanel.SetDock(move, Dock.Right);
             var foot = new DockPanel();
@@ -1052,8 +1112,11 @@ namespace GameMusicOverlay
             play.Background = main; playIcon.Fill = Theme.PlayInk;
             playIcon.Data = Geometry.Parse(media.Playing ? Look.Pause : Look.Play);
             playIcon.Margin = new Thickness(media.Playing ? 0 : 3, 0, 0, 0);
-            Look.Switch(shuffle, shuffleIcon, media.Shuffle, media.CanShuffle, main, Theme.PlayInk);
-            Look.Switch(repeat, repeatIcon, media.Repeat, media.CanRepeat, main, Theme.PlayInk);
+            // On stone buttons the icon itself turns green when the switch is on.
+            var ink = Theme.Bevel ? Theme.Progress : Theme.PlayInk;
+            var off = Theme.Bevel ? Theme.PlayInk : null;
+            Look.Switch(shuffle, shuffleIcon, media.Shuffle, media.CanShuffle, main, ink, off);
+            Look.Switch(repeat, repeatIcon, media.Repeat, media.CanRepeat, main, ink, off);
             seek.IsHitTestVisible = media.CanSeek;
             Tick();
         }
@@ -1066,7 +1129,7 @@ namespace GameMusicOverlay
         {
             percent.Text = v == null ? "" : $"{Math.Round(v.Value * 100)}%";
             speakerIcon.Data = Geometry.Parse(v == 0 ? Look.Muted : Look.Speaker);
-            speakerIcon.Fill = Look.Dim;
+            speakerIcon.Fill = Theme.Dim ?? Look.Dim;
         }
 
         public event Action PutAway;
@@ -1310,11 +1373,11 @@ namespace GameMusicOverlay
         /// Automatic follows the game in front; the others keep one look everywhere and show it straight away.
         FrameworkElement LookPicker(Action preview)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            var p = new WrapPanel();
             var all = new List<Button>();
             foreach (LookChoice c in Enum.GetValues(typeof(LookChoice)))
             {
-                var b = new Button { Content = c.ToString(), Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(all.Count == 0 ? 0 : 6, 0, 0, 0), Tag = cfg.Look == c ? "on" : null };
+                var b = new Button { Content = c.ToString(), Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(0, 0, 6, 6), Tag = cfg.Look == c ? "on" : null };
                 b.Click += (s, e) => { foreach (var x in all) x.Tag = x == b ? "on" : null; cfg.Look = c; cfg.Save(); preview(); };
                 all.Add(b); p.Children.Add(b);
             }
