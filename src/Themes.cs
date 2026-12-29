@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace GameMusicOverlay
 {
-    enum LookChoice { Automatic, Forza, Fortnite, Swing, Minecraft, Standard }
+    enum LookChoice { Automatic, Forza, Fortnite, Swing, Minecraft, F1, Standard }
 
     /// Everything that differs between the looks. Sizes are for a screen 810 units high; game looks grow with the screen.
     class Theme
@@ -30,6 +30,7 @@ namespace GameMusicOverlay
         public bool Bevel;                   // blocky stone, with light top and left edges and dark bottom and right ones
         public Brush Ink, Dim;               // text on a light card; null = white and light grey
         public Brush Well;                   // dark bed behind the bars
+        public bool Frame;                   // silver frame that is open on the left, progress along the top edge, a gauge round the play button
         public const double PopPad = 12;
         public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
         // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
@@ -101,6 +102,20 @@ namespace GameMusicOverlay
             Fixed = true, Side = 0.019, PopTop = 0.026, PanTop = 0.28,
         };
 
+        /// For F1 25: a navy card in a silver frame, like the lap timer. The song runs through three sectors along the top,
+        /// and the play button sits in a gauge like the battery's. The popup goes right under the lap timer, and the big
+        /// panel below the help text at the right of the menus.
+        public static readonly Theme F1 = new Theme
+        {
+            Name = "F1", TitleFont = Fonts.Get("GMO Grid Title"), TextFont = Fonts.Get("GMO Grid Text"), OwnBold = true, Frame = true,
+            PopFull = 1080, PopWidth = 386, PopArt = 58, PopTitle = 18, PopText = 15, PanWidth = 420, PanArt = 92, PanTitle = 20, PanText = 15,
+            Radius = 18, ArtRadius = 0, ButtonRadius = 6, PlayWidth = 88, PlayHeight = 88, PlayRadius = 44, PanPad = 20,
+            Card = Look.Down("#1B1F2C", "#11141D"), Edge = Look.B("#C9D3E3"),
+            Play = Brushes.Transparent, PlayInk = Look.Text, Volume = Look.Text,
+            Track = Look.B("#3A3F4D"), Segments = 3, PopBar = 14, PanBar = 18,
+            Fixed = true, OnRight = true, Side = 0.024, PopTop = 0.128, PanTop = 0.47,
+        };
+
         /// Goes only by the name of the app in front. The game itself is never opened or read.
         public static Theme Pick(Settings cfg)
         {
@@ -108,6 +123,7 @@ namespace GameMusicOverlay
             if (cfg.Look == LookChoice.Fortnite) return Fortnite;
             if (cfg.Look == LookChoice.Swing) return Swing;
             if (cfg.Look == LookChoice.Minecraft) return Minecraft;
+            if (cfg.Look == LookChoice.F1) return F1;
             if (cfg.Look == LookChoice.Standard) return Standard;
             return For(FrontApp());
         }
@@ -118,6 +134,7 @@ namespace GameMusicOverlay
             if (IsFortnite(app)) return Fortnite;
             if (app.Equals("Spider-Man", StringComparison.OrdinalIgnoreCase)) return Swing;
             if (app == MinecraftApp) return Minecraft;
+            if (app.Equals("F1_25", StringComparison.OrdinalIgnoreCase)) return F1;
             return Standard;
         }
 

@@ -50,7 +50,7 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 - **Pill outside games:** a small black pill rests at the top center of the screen, like the Dynamic Island on an iPhone. Point at it for the song and all the controls, or scroll on it for the volume. It names each new song for a moment. You can turn it off in Settings.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
 - **Put them where you like:** drag the mouse panel by any empty part. To move the popup, open your game's menu so you can use the mouse, open the panel, click the arrows at its bottom right, then drag the popup. Both snap into place near a corner of the screen and otherwise stay where you drop them. Each game remembers its own spots. The pill outside games stays at the top center.
-- **Looks that follow the game:** Forza Horizon, Fortnite, Minecraft and Marvel's Spider-Man Remastered (the look called Swing) have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
+- **Looks that follow the game:** Forza Horizon, Fortnite, Minecraft, F1 25 and Marvel's Spider-Man Remastered (the look called Swing) have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
 
@@ -91,6 +91,6 @@ The code is under the [MIT License](LICENSE). The bundled fonts keep their own l
 
 ## Credits
 
-The Forza, Fortnite, Swing and Minecraft looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow), [Archivo](https://github.com/Omnibus-Type/Archivo), [Big Shoulders](https://github.com/xotypeco/big_shoulders) and [Monocraft](https://github.com/IdreesInc/Monocraft), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
+The Forza, Fortnite, Swing, Minecraft and F1 looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow), [Archivo](https://github.com/Omnibus-Type/Archivo), [Big Shoulders](https://github.com/xotypeco/big_shoulders), [Monocraft](https://github.com/IdreesInc/Monocraft) and [Saira](https://github.com/Omnibus-Type/Saira), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
 
-This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games, Epic Games, Sony, Insomniac Games, Marvel or Mojang.
+This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games, Epic Games, Sony, Insomniac Games, Marvel, Mojang, Electronic Arts or Formula 1.

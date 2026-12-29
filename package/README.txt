@@ -43,8 +43,8 @@ you drop them. Each full-screen game remembers its own spots. "Put back" in
 Settings undoes it. The pill outside games stays at the top center.
 
 LOOKS
-It changes to match the game in front: Forza Horizon, Fortnite, Minecraft and
-Marvel's Spider-Man Remastered (the Swing look) have their own, everything else
+It changes to match the game in front: Forza Horizon, Fortnite, Minecraft, F1 25
+and Marvel's Spider-Man Remastered (the Swing look) have their own, everything else
 gets the standard one. It only checks which app is in
 front and never touches the game. To see or keep one look, pick it under "Look"
 in Settings. "Automatic" goes back to following the game.
@@ -64,6 +64,6 @@ On the General tab of Settings, untick "Start when I sign in" and click Quit,
 then delete this folder. Settings are in %APPDATA%\GameMusicOverlay.
 
 
-The Forza, Fortnite, Swing and Minecraft looks use the Barlow Condensed,
-Archivo, Big Shoulders and Monocraft fonts
+The Forza, Fortnite, Swing, Minecraft and F1 looks use the Barlow
+Condensed, Archivo, Big Shoulders, Monocraft and Saira fonts
 (SIL Open Font License 1.1, https://openfontlicense.org).
