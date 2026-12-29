@@ -50,7 +50,7 @@ The D-pad also moves through menus, and the app can't see when one is open. So a
 - **Pill outside games:** a small black pill rests at the top center of the screen, like the Dynamic Island on an iPhone. Point at it for the song and all the controls, or scroll on it for the volume. It names each new song for a moment. You can turn it off in Settings.
 - **Mouse panel:** seek, skip, shuffle, repeat, and change or mute the music volume.
 - **Put them where you like:** drag the mouse panel by any empty part. To move the popup, open your game's menu so you can use the mouse, open the panel, click the arrows at its bottom right, then drag the popup. Both snap into place near a corner of the screen and otherwise stay where you drop them. Each game remembers its own spots. The pill outside games stays at the top center.
-- **Looks that follow the game:** Forza Horizon, Fortnite and Marvel's Spider-Man Remastered (the look called Swing) have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
+- **Looks that follow the game:** Forza Horizon, Fortnite, Minecraft and Marvel's Spider-Man Remastered (the look called Swing) have their own look. Other full-screen games get a standard one colored from the album art. You can also pick one look in Settings. In the Fortnite lobby the popup gets smaller and sits next to your profile picture, clear of the tabs and cards.
 
 ## Updates
 
@@ -64,7 +64,7 @@ Set the game's display mode to Windowed Fullscreen (or Borderless). True exclusi
 
 ## Does it touch the game?
 
-No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front, to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a small patch of the screen, like a screenshot, to see if the panel behind your profile picture is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
+No. It is a normal always-on-top window with standard Windows shortcuts. It checks the name of the app in front (and, for Java programs, the title of its window, to recognize Minecraft), to choose a look, and whether the mouse pointer is visible. In the Fortnite lobby it also looks at a small patch of the screen, like a screenshot, to see if the panel behind your profile picture is open. It does not open, read or change the game itself. That said, no one can promise how a particular anti-cheat treats any overlay.
 
 ## Build it yourself
 
@@ -91,6 +91,6 @@ The code is under the [MIT License](LICENSE). The bundled fonts keep their own l
 
 ## Credits
 
-The Forza, Fortnite and Swing looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow), [Archivo](https://github.com/Omnibus-Type/Archivo) and [Big Shoulders](https://github.com/xotypeco/big_shoulders), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
+The Forza, Fortnite, Swing and Minecraft looks use modified versions of [Barlow Condensed](https://github.com/jpt/barlow), [Archivo](https://github.com/Omnibus-Type/Archivo), [Big Shoulders](https://github.com/xotypeco/big_shoulders) and [Monocraft](https://github.com/IdreesInc/Monocraft), under the SIL Open Font License 1.1. The license texts are in [`src/fonts`](src/fonts).
 
-This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games, Epic Games, Sony, Insomniac Games or Marvel.
+This is a fan-made project. It is not affiliated with Spotify, Microsoft, Playground Games, Epic Games, Sony, Insomniac Games, Marvel or Mojang.
