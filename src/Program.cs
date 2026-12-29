@@ -303,7 +303,7 @@ namespace GameMusicOverlay
             {
                 try
                 {
-                    foreach (var look in new[] { LookChoice.Standard, LookChoice.Forza, LookChoice.Fortnite, LookChoice.Swing, LookChoice.Minecraft })
+                    foreach (var look in new[] { LookChoice.Standard, LookChoice.Forza, LookChoice.Fortnite, LookChoice.Swing, LookChoice.Minecraft, LookChoice.F1 })
                     {
                         cfg.Look = look;
                         var n = look.ToString().ToLowerInvariant() + "-";
