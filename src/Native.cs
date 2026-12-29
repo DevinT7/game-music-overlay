@@ -97,6 +97,15 @@ namespace GameMusicOverlay
             return GetCursorInfo(ref c) && c.flags == CURSOR_SHOWING && c.hCursor != IntPtr.Zero;
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder text, int max);
+
+        public static string FrontTitle()
+        {
+            var text = new System.Text.StringBuilder(64);
+            GetWindowText(GetForegroundWindow(), text, text.Capacity);
+            return text.ToString();
+        }
+
         public static int FrontProcessId()
         {
             GetWindowThreadProcessId(GetForegroundWindow(), out var pid);

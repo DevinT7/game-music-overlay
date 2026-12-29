@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace GameMusicOverlay
 {
-    enum LookChoice { Automatic, Forza, Fortnite, Swing, Standard }
+    enum LookChoice { Automatic, Forza, Fortnite, Swing, Minecraft, Standard }
 
     /// Everything that differs between the looks. Sizes are for a screen 810 units high; game looks grow with the screen.
     class Theme
@@ -27,6 +27,9 @@ namespace GameMusicOverlay
         public Brush Edge, Stripe;           // that outline, and the stripe down the left side
         public bool Blocks, Capitals;        // the progress bar is made of slanted blocks; titles are in capitals
         public Brush Progress;               // null = the song's colour
+        public bool Bevel;                   // blocky stone, with light top and left edges and dark bottom and right ones
+        public Brush Ink, Dim;               // text on a light card; null = white and light grey
+        public Brush Well;                   // dark bed behind the bars
         public const double PopPad = 12;
         public double PopHeight => PopArt + 2 * PopPad;   // of a card that doesn't lean
         // Where it sits, as a share of the screen. Standard uses the corner from Settings instead.
@@ -84,12 +87,27 @@ namespace GameMusicOverlay
             Fixed = true, Side = 0.028, PopTop = 0.82, PanTop = 0.34,
         };
 
+        /// For Minecraft: a light stone panel like the inventory, stone buttons, a pixel font, and progress in green cells
+        /// like the experience bar. Sits at the top left, away from the hotbar at the bottom and the notices at the top right.
+        /// The big panel fits to the left of the pause menu's buttons.
+        public static readonly Theme Minecraft = new Theme
+        {
+            Name = "Minecraft", TitleFont = Fonts.Get("GMO Block Title"), TextFont = Fonts.Get("GMO Block Text"), OwnBold = true,
+            PopFull = 1080, PopWidth = 420, PopArt = 80, PopTitle = 21, PopText = 17, PanWidth = 460, PanArt = 112, PanTitle = 21, PanText = 17,
+            Radius = 0, ArtRadius = 0, ButtonRadius = 0, PlayWidth = 100, PlayHeight = 52, PlayRadius = 0, PanPad = 26,
+            Bevel = true, Card = Look.B("#C6C6C6"), Ink = Look.B("#2F2F2F"), Dim = Look.B("#3F3F3F"),
+            Play = Look.B("#6F6F6F"), PlayInk = Look.Text, Volume = Look.B("#AAAAAA"), Progress = Look.B("#80FF20"),
+            Track = Look.B("#2B3A1D"), Well = Look.B("#000000"), Segments = 18, PopBar = 10, PanBar = 10,
+            Fixed = true, Side = 0.019, PopTop = 0.026, PanTop = 0.28,
+        };
+
         /// Goes only by the name of the app in front. The game itself is never opened or read.
         public static Theme Pick(Settings cfg)
         {
             if (cfg.Look == LookChoice.Forza) return Forza;
             if (cfg.Look == LookChoice.Fortnite) return Fortnite;
             if (cfg.Look == LookChoice.Swing) return Swing;
+            if (cfg.Look == LookChoice.Minecraft) return Minecraft;
             if (cfg.Look == LookChoice.Standard) return Standard;
             return For(FrontApp());
         }
@@ -99,6 +117,7 @@ namespace GameMusicOverlay
             if (app.StartsWith("ForzaHorizon", StringComparison.OrdinalIgnoreCase)) return Forza;
             if (IsFortnite(app)) return Fortnite;
             if (app.Equals("Spider-Man", StringComparison.OrdinalIgnoreCase)) return Swing;
+            if (app == MinecraftApp) return Minecraft;
             return Standard;
         }
 
@@ -118,11 +137,26 @@ namespace GameMusicOverlay
             return For(app) != Standard || (app != "" && Native.FullScreen()) ? app : Settings.Desktop;
         }
 
+        const string MinecraftApp = "Minecraft";
+
         public static string FrontApp()
         {
-            try { using (var p = Process.GetProcessById(Native.FrontProcessId())) return p.ProcessName; }
+            try
+            {
+                using (var p = Process.GetProcessById(Native.FrontProcessId()))
+                {
+                    var name = p.ProcessName;
+                    return IsMinecraft(name) ? MinecraftApp : name;
+                }
+            }
             catch (Exception) { return ""; }   // closed in the meantime
         }
+
+        /// Java Edition runs as Java, like other programs, so it is told apart by the title of its window.
+        static bool IsMinecraft(string app) =>
+            app.Equals("Minecraft.Windows", StringComparison.OrdinalIgnoreCase) ||
+            ((app.Equals("javaw", StringComparison.OrdinalIgnoreCase) || app.Equals("java", StringComparison.OrdinalIgnoreCase))
+                && Native.FrontTitle().StartsWith(MinecraftApp, StringComparison.Ordinal));
     }
 
     /// Fonts carried inside the app. WPF reads them from files, so they are unpacked next to the settings.
